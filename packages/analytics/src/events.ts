@@ -27,6 +27,7 @@ export interface AnalyticsEvents {
   dungeon_saved: undefined;
   dungeon_loaded: undefined;
   dungeon_exported_png: undefined;
+  dungeon_exported_player_png: undefined;
 
   tracker_encounter_started: { players: CountBucket; monsters: CountBucket };
   tracker_random_encounter: { terrain: string };

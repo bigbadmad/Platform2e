@@ -252,7 +252,7 @@ export function buildOwners(rooms: readonly Room[], corridors: readonly Corridor
 /** Undirected pairs of areas that are open to each other (no wall between them). */
 export function buildLinks(rooms: readonly Room[], corridors: readonly Corridor[]): Set<string> {
   const links = new Set<string>();
-  const add = (a: string, b: string) => links.add(a < b ? `${a}|${b}` : `${b}|${a}`);
+  const add = (a: string, b: string) => links.add(linkKey(a, b));
   for (const c of corridors) {
     add(c.fromId, c.id);
     for (const j of c.joins) add(c.id, j);
@@ -263,6 +263,10 @@ export function buildLinks(rooms: readonly Room[], corridors: readonly Corridor[
   return links;
 }
 
+export function linkKey(a: string, b: string): string {
+  return a < b ? `${a}|${b}` : `${b}|${a}`;
+}
+
 export function isLinked(links: ReadonlySet<string>, a: string, b: string): boolean {
-  return links.has(a < b ? `${a}|${b}` : `${b}|${a}`);
+  return links.has(linkKey(a, b));
 }

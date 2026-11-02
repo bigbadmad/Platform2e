@@ -75,7 +75,7 @@ The provider records page views for each tool (the launcher, `/character/`, `/du
 | `character_rolled` | Ability scores are rolled | `method`: `4d6` or `3d6` |
 | `character_exported` | A sheet is exported | `class`, `race` |
 | `dungeon_generated` | A dungeon is generated | `mode` (`full` or `step`), `size`, `level` |
-| `dungeon_saved`, `dungeon_loaded`, `dungeon_exported_png` | Save, load, PNG export | none |
+| `dungeon_saved`, `dungeon_loaded`, `dungeon_exported_png`, `dungeon_exported_player_png` | Save, load, PNG export, player map export | none |
 | `help_opened` | The Help panel is opened | `page`, `topic` |
 | `tracker_encounter_started` | Start Encounter | `players`, `monsters` (count groups such as `2-3`) |
 | `tracker_random_encounter` | A random encounter is generated | `terrain` |

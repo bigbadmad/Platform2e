@@ -54,6 +54,11 @@ function init(): void {
     track('dungeon_exported_png');
   });
 
+  document.getElementById('btn-export-player')!.addEventListener('click', () => {
+    exportPNG('player');
+    track('dungeon_exported_player_png');
+  });
+
   subscribe(render);
   render();
 }

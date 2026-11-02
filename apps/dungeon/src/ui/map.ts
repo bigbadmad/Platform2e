@@ -1,5 +1,6 @@
 import type { DungeonState, Room, Corridor, Direction, DoorType, GridRect } from '../types.js';
 import { setState } from '../state.js';
+import { playerView, revealedOf, toggleArea, toggleSecretFound, isSecretDoor, openLinks, type PlayerView } from '../reveal.js';
 import { exportCanvasWidth } from '../exportLayout.js';
 import {
   buildOwners,
@@ -17,6 +18,8 @@ const CELL = 12; // px per grid cell (one cell = 5 ft)
 const PADDING = 3; // cells of margin around the dungeon when fitting
 const INK = '#1a1a1a';
 const FLOOR = '#fffdf7';
+const UNSEEN = '#e3dfd3'; // reveal mode: floor the players have not seen yet
+const FOUND = '#2e7d32'; // reveal mode: a secret door the players have found
 
 let _svg: SVGSVGElement;
 let _mapGroup: SVGGElement;
@@ -31,6 +34,17 @@ let _viewStart = { x: 0, y: 0 };
 let _userMoved = false;
 let _lastSeed: number | null = null;
 let _lastState: DungeonState | null = null;
+let _revealMode = false;
+
+export function isRevealMode(): boolean {
+  return _revealMode;
+}
+
+/** In reveal mode a click on a room, passage or secret door shows or hides it for the players. */
+export function setRevealMode(on: boolean): void {
+  _revealMode = on;
+  if (_lastState) renderMap(_lastState);
+}
 
 export function initMap(): void {
   _svg = document.getElementById('dungeon-map') as unknown as SVGSVGElement;
@@ -160,8 +174,30 @@ export function renderMap(state: DungeonState): void {
   }
   if (!state.started) return;
 
+  drawDungeon(_mapGroup, state, { reveal: _revealMode });
+
+  if (!_userMoved) autoFit(state);
+  else applyTransform();
+}
+
+export interface DrawOptions {
+  /** Draw the player map: only the revealed areas, and nothing that says what is in them. */
+  player?: PlayerView;
+  /** DM map only: shade what the players have not seen, and let clicks show or hide it. */
+  reveal?: boolean;
+}
+
+export function drawDungeon(g: SVGGElement, state: DungeonState, opts: DrawOptions): void {
+  const player = opts.player;
+  const isVis = (id: string) => !player || player.visible.has(id);
+
+  // Geometry always comes from the whole dungeon, so a revealed room still shows a doorway
+  // where a passage leaves it. Only what is visible gets painted.
   const owners = buildOwners(state.rooms, state.corridors);
-  const links = buildLinks(state.rooms, state.corridors);
+  const links = player ? openLinks(state) : buildLinks(state.rooms, state.corridors);
+  const { areas, secretsFound } = revealedOf(state);
+  const revealed = new Set(areas);
+  const found = new Set(secretsFound);
 
   const defs = el<SVGDefsElement>('defs');
   const pattern = el<SVGPatternElement>('pattern', {
@@ -169,27 +205,41 @@ export function renderMap(state: DungeonState): void {
   });
   pattern.appendChild(el('path', { d: `M ${CELL} 0 V ${CELL} H 0`, fill: 'none', stroke: '#d9dfe8', 'stroke-width': 0.5 }));
   defs.appendChild(pattern);
-  _mapGroup.appendChild(defs);
+  g.appendChild(defs);
 
-  renderFloors(state);
-  renderStairs(state.corridors);
-  renderWalls(state, owners, links);
-  for (const c of state.corridors) if (c.doorType) renderDoor(c, c.doorType);
-  renderEntrance(state);
-  renderRoomLabels(state);
+  renderFloors(g, state, opts, isVis, revealed);
+  renderStairs(g, state.corridors.filter(c => isVis(c.id)));
+  renderWalls(g, state, owners, links, isVis);
+  for (const c of state.corridors) {
+    if (!c.doorType) continue;
+    if (player) {
+      // A door shows from either side, but a secret door nobody has found is just wall.
+      if (!(isVis(c.id) || isVis(c.fromId)) || player.hiddenSecrets.has(c.id)) continue;
+      renderDoor(g, c, c.doorType);
+    } else if (opts.reveal && isSecretDoor(c)) {
+      renderDoor(g, c, c.doorType, {
+        found: found.has(c.id),
+        toggle: () => { if (_moved <= 3) setState(st => toggleSecretFound(st, c.id)); },
+      });
+    } else {
+      renderDoor(g, c, c.doorType);
+    }
+  }
+  const entrance = state.corridors.find(k => k.fromId === 'entrance');
+  if (entrance && isVis(entrance.id)) renderEntrance(g, entrance);
+  if (player) return;
+
+  renderRoomLabels(g, state);
   for (const cursor of state.cursors) {
     const p = cursor.position;
     const s = CELL * 0.35;
     const x = p.x * CELL + CELL / 2;
     const y = p.y * CELL + CELL / 2;
-    _mapGroup.appendChild(el('polygon', {
+    g.appendChild(el('polygon', {
       points: `${x},${y - s} ${x + s},${y} ${x},${y + s} ${x - s},${y}`,
       fill: '#d97706', opacity: 0.85, 'pointer-events': 'none',
     }));
   }
-
-  if (!_userMoved) autoFit(state);
-  else applyTransform();
 }
 
 function cellPath(cells: { x: number; y: number }[]): string {
@@ -202,33 +252,63 @@ function rectPath(r: GridRect): string {
   return `M${r.x * CELL} ${r.y * CELL}h${r.w * CELL}v${r.h * CELL}h${-r.w * CELL}z`;
 }
 
-function renderFloors(state: DungeonState): void {
-  // Passages and junctions share one path.
-  let d = '';
-  for (const c of state.corridors) d += rectPath(c.rect);
-  _mapGroup.appendChild(el('path', { d, fill: FLOOR, stroke: FLOOR, 'stroke-width': 0.6, 'pointer-events': 'none' }));
+function renderFloors(
+  g: SVGGElement, state: DungeonState, opts: DrawOptions, isVis: (id: string) => boolean, revealed: ReadonlySet<string>,
+): void {
+  const revealMode = !opts.player && opts.reveal;
+  const toggle = (id: string) => () => {
+    if (_moved > 3) return; // that was a drag, not a click
+    setState(s => toggleArea(s, id));
+  };
 
-  for (const room of state.rooms) {
+  // Passages and junctions share one path, except in reveal mode where each can be clicked.
+  const corridors = state.corridors.filter(c => isVis(c.id));
+  let d = '';
+  for (const c of corridors) d += rectPath(c.rect);
+  if (revealMode) {
+    for (const c of corridors) {
+      const fill = revealed.has(c.id) ? FLOOR : UNSEEN;
+      const path = el<SVGPathElement>('path', {
+        d: rectPath(c.rect), fill, stroke: fill, 'stroke-width': 0.6, 'data-corridor-id': c.id, style: 'cursor:pointer',
+      });
+      path.addEventListener('click', toggle(c.id));
+      g.appendChild(path);
+    }
+  } else {
+    g.appendChild(el('path', { d, fill: FLOOR, stroke: FLOOR, 'stroke-width': 0.6, 'pointer-events': 'none' }));
+  }
+
+  const rooms = state.rooms.filter(r => isVis(r.id));
+  for (const room of rooms) {
+    if (opts.player) {
+      // Plain floor: a zone tint would hint at which rooms belong together.
+      g.appendChild(el('path', { d: cellPath(roomCells(room)), fill: FLOOR, stroke: FLOOR, 'stroke-width': 0.6, 'pointer-events': 'none' }));
+      continue;
+    }
     const selected = state.selectedRoomId === room.id;
-    const fill = selected ? '#f3e2a9' : zoneTint(room.zone);
+    const fill = revealMode
+      ? (revealed.has(room.id) ? zoneTint(room.zone) : UNSEEN)
+      : (selected ? '#f3e2a9' : zoneTint(room.zone));
     const path = el<SVGPathElement>('path', {
       d: cellPath(roomCells(room)), fill, stroke: fill, 'stroke-width': 0.6,
       'data-room-id': room.id, style: 'cursor:pointer',
     });
-    path.addEventListener('click', () => {
+    path.addEventListener('click', revealMode ? toggle(room.id) : () => {
       if (_moved > 3) return; // that was a drag, not a click
       setState(s => ({ ...s, selectedRoomId: s.selectedRoomId === room.id ? null : room.id }));
     });
-    _mapGroup.appendChild(path);
+    g.appendChild(path);
   }
 
   // Faint 5 ft grid over every floor.
   let all = d;
-  for (const room of state.rooms) all += cellPath(roomCells(room));
-  _mapGroup.appendChild(el('path', { d: all, fill: 'url(#floor-grid)', 'pointer-events': 'none' }));
+  for (const room of rooms) all += cellPath(roomCells(room));
+  g.appendChild(el('path', { d: all, fill: 'url(#floor-grid)', 'pointer-events': 'none' }));
 }
 
-function renderWalls(state: DungeonState, owners: Map<string, string>, links: Set<string>): void {
+function renderWalls(
+  g: SVGGElement, state: DungeonState, owners: Map<string, string>, links: Set<string>, isVis: (id: string) => boolean,
+): void {
   // The face of the entrance is open: you walk in from outside the map.
   const entrance = state.corridors.find(c => c.fromId === 'entrance');
   const skip = new Set<string>();
@@ -246,6 +326,7 @@ function renderWalls(state: DungeonState, owners: Map<string, string>, links: Se
 
   let d = '';
   for (const [key, owner] of owners) {
+    if (!isVis(owner)) continue;
     const [x, y] = key.split(',').map(Number);
     const px = x * CELL;
     const py = y * CELL;
@@ -256,8 +337,8 @@ function renderWalls(state: DungeonState, owners: Map<string, string>, links: Se
       let wall = false;
       if (other === undefined) wall = !skip.has(`${x},${y},${dir}`);
       else if (other !== owner && !isLinked(links, owner, other)) {
-        // Both sides are floor: draw the shared wall once.
-        wall = dir === 'east' || dir === 'south';
+        // Both sides are floor: draw the shared wall once, unless the other side is not drawn at all.
+        wall = isVis(other) ? dir === 'east' || dir === 'south' : true;
       }
       if (!wall) continue;
       switch (dir) {
@@ -268,7 +349,7 @@ function renderWalls(state: DungeonState, owners: Map<string, string>, links: Se
       }
     }
   }
-  _mapGroup.appendChild(el('path', {
+  g.appendChild(el('path', {
     d, fill: 'none', stroke: INK, 'stroke-width': 2, 'stroke-linecap': 'square', 'pointer-events': 'none',
   }));
 }
@@ -292,7 +373,10 @@ function entryFace(rect: GridRect, dir: Direction): { x1: number; y1: number; x2
   }
 }
 
-function renderDoor(corridor: Corridor, doorType: DoorType): void {
+/** In reveal mode a secret door is clickable, and rings green once the players have found it. */
+interface SecretMark { found: boolean; toggle: () => void }
+
+function renderDoor(g0: SVGGElement, corridor: Corridor, doorType: DoorType, mark?: SecretMark): void {
   const f = entryFace(corridor.rect, corridor.direction);
   const cx = (f.x1 + f.x2) / 2;
   const cy = (f.y1 + f.y2) / 2;
@@ -314,7 +398,18 @@ function renderDoor(corridor: Corridor, doorType: DoorType): void {
     });
     t.textContent = 'S';
     g.appendChild(t);
-    _mapGroup.appendChild(g);
+    if (mark?.found) {
+      g.appendChild(el('circle', { cx, cy, r: CELL * 0.6, fill: 'none', stroke: FOUND, 'stroke-width': 1.5 }));
+    }
+    if (mark) {
+      const hit = el<SVGRectElement>('rect', {
+        x: cx - CELL / 2, y: cy - CELL / 2, width: CELL, height: CELL,
+        fill: 'transparent', 'pointer-events': 'all', style: 'cursor:pointer',
+      });
+      hit.addEventListener('click', mark.toggle);
+      g.appendChild(hit);
+    }
+    g0.appendChild(g);
     return;
   }
 
@@ -324,7 +419,7 @@ function renderDoor(corridor: Corridor, doorType: DoorType): void {
     const b = vertical ? { x: cx + len / 2 - post / 2, y: cy - post / 2 } : { x: cx - post / 2, y: cy + len / 2 - post / 2 };
     g.appendChild(el('rect', { x: a.x, y: a.y, width: post, height: post, fill: INK }));
     g.appendChild(el('rect', { x: b.x, y: b.y, width: post, height: post, fill: INK }));
-    _mapGroup.appendChild(g);
+    g0.appendChild(g);
     return;
   }
 
@@ -354,10 +449,10 @@ function renderDoor(corridor: Corridor, doorType: DoorType): void {
         : el('line', { x1: cx - thick, y1: cy + o, x2: cx + thick, y2: cy + o, stroke: INK, 'stroke-width': 1 }));
     }
   }
-  _mapGroup.appendChild(g);
+  g0.appendChild(g);
 }
 
-function renderStairs(corridors: Corridor[]): void {
+function renderStairs(g: SVGGElement, corridors: Corridor[]): void {
   let d = '';
   for (const c of corridors) {
     if (c.kind !== 'stairs') continue;
@@ -368,12 +463,10 @@ function renderStairs(corridors: Corridor[]): void {
       for (let x = r.x; x <= r.x + r.w; x++) d += `M${x * CELL} ${r.y * CELL}v${r.h * CELL}`;
     }
   }
-  if (d) _mapGroup.appendChild(el('path', { d, stroke: INK, 'stroke-width': 1, fill: 'none', 'pointer-events': 'none' }));
+  if (d) g.appendChild(el('path', { d, stroke: INK, 'stroke-width': 1, fill: 'none', 'pointer-events': 'none' }));
 }
 
-function renderEntrance(state: DungeonState): void {
-  const c = state.corridors.find(k => k.fromId === 'entrance');
-  if (!c) return;
+function renderEntrance(g0: SVGGElement, c: Corridor): void {
   const f = entryFace(c.rect, c.direction);
   const back = opposite(c.direction);
   const off = CELL * 1.1;
@@ -390,10 +483,10 @@ function renderEntrance(state: DungeonState): void {
   });
   t.textContent = 'E';
   g.appendChild(t);
-  _mapGroup.appendChild(g);
+  g0.appendChild(g);
 }
 
-function renderRoomLabels(state: DungeonState): void {
+function renderRoomLabels(g: SVGGElement, state: DungeonState): void {
   state.rooms.forEach((room: Room, i) => {
     const r = room.rect;
     const cx = (r.x + r.w / 2) * CELL;
@@ -405,23 +498,23 @@ function renderRoomLabels(state: DungeonState): void {
       fill: INK, 'dominant-baseline': 'central', 'text-anchor': 'middle', 'pointer-events': 'none',
     });
     t.textContent = String(i + 1);
-    _mapGroup.appendChild(t);
+    g.appendChild(t);
     if (glyph) {
-      const g = el<SVGTextElement>('text', {
+      const gl = el<SVGTextElement>('text', {
         x: cx, y: cy + 11,
         'font-family': 'Courier New, monospace', 'font-size': 12, 'font-weight': 'bold', fill: '#7a2e1d',
         'dominant-baseline': 'central', 'text-anchor': 'middle', 'pointer-events': 'none',
       });
-      g.textContent = glyph;
-      _mapGroup.appendChild(g);
+      gl.textContent = glyph;
+      g.appendChild(gl);
     }
   });
 }
 
 // ── Fitting ─────────────────────────────────────────────────────────────────
 
-function getBounds(state: DungeonState): { minX: number; minY: number; maxX: number; maxY: number } | null {
-  const rects: GridRect[] = [...state.rooms.map(r => r.rect), ...state.corridors.map(c => c.rect)];
+function getBounds(rooms: readonly Room[], corridors: readonly Corridor[]): { minX: number; minY: number; maxX: number; maxY: number } | null {
+  const rects: GridRect[] = [...rooms.map(r => r.rect), ...corridors.map(c => c.rect)];
   if (rects.length === 0) return null;
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   for (const r of rects) {
@@ -435,7 +528,7 @@ function getBounds(state: DungeonState): { minX: number; minY: number; maxX: num
 }
 
 function autoFit(state: DungeonState): void {
-  const bounds = getBounds(state);
+  const bounds = getBounds(state.rooms, state.corridors);
   if (!bounds) return;
 
   const box = _svg.getBoundingClientRect();
@@ -451,11 +544,16 @@ function autoFit(state: DungeonState): void {
 
 // ── Export ──────────────────────────────────────────────────────────────────
 
-/** Exports the whole dungeon (not just the current view) as a PNG. */
-export function exportPNG(): void {
+/**
+ * Exports the whole dungeon (not just the current view) as a PNG. The player version shows
+ * only what the DM has revealed, and leaves out the seed, which would let anyone regenerate
+ * the rest.
+ */
+export function exportPNG(audience: 'dm' | 'player' = 'dm'): void {
   const state = _lastState;
   if (!state || !state.started) return;
-  const bounds = getBounds(state);
+  const view = audience === 'player' ? playerView(state) : undefined;
+  const bounds = view ? getBounds(view.rooms, view.corridors) : getBounds(state.rooms, state.corridors);
   if (!bounds) return;
 
   const scale = 2;
@@ -470,9 +568,9 @@ export function exportPNG(): void {
     xmlns: SVG_NS, viewBox: `${vbX} ${vbY} ${vbW} ${vbH}`, width: vbW * scale, height: vbH * scale,
   });
   svg.appendChild(el('rect', { x: vbX, y: vbY, width: vbW, height: vbH, fill: '#faf8f3' }));
-  const copy = _mapGroup.cloneNode(true) as SVGGElement;
-  copy.removeAttribute('transform');
-  svg.appendChild(copy);
+  const drawing = el<SVGGElement>('g');
+  drawDungeon(drawing, state, { player: view });
+  svg.appendChild(drawing);
 
   const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml;charset=utf-8' }));
   const img = new Image();
@@ -483,7 +581,7 @@ export function exportPNG(): void {
     const margin = 12 * scale;
     const gap = 6 * scale;
     const barW = 10 * CELL * scale; // 50 ft
-    const caption = `Seed ${state.seed} · level ${state.settings.level} · ${state.rooms.length} rooms`;
+    const caption = view ? '' : `Seed ${state.seed} · level ${state.settings.level} · ${state.rooms.length} rooms`;
 
     // A narrow dungeon can be thinner than its own footer, so widen the canvas
     // (leaving the map at the same scale, centred) until both labels fit.
@@ -514,7 +612,7 @@ export function exportPNG(): void {
     ctx.fillText(caption, width - margin, y);
 
     const link = document.createElement('a');
-    link.download = `dungeon-${state.seed}.png`;
+    link.download = view ? 'dungeon-player-map.png' : `dungeon-${state.seed}.png`;
     link.href = canvas.toDataURL('image/png');
     link.click();
     URL.revokeObjectURL(url);

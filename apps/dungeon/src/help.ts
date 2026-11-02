@@ -54,6 +54,16 @@ export const HELP: Record<string, HelpTopic> = {
         ],
       },
       {
+        heading: 'Showing the players',
+        items: [
+          'Reveal turns on reveal mode. Click a room or passage to show it to the players or hide it again. Grey floor is what they have not seen.',
+          'Click an S to mark a secret door as found. Until then the player map shows a plain wall there, and nothing that can only be reached through it appears, even if you have revealed it.',
+          'Show entrance, Show all and Hide all change everything at once. Show all still leaves undiscovered secret doors hidden.',
+          'Export Player Map saves an image of only what you have revealed. It has no room numbers, contents or seed, and it is greyed out until you reveal something.',
+          'What you have revealed is saved with the dungeon.',
+        ],
+      },
+      {
         heading: 'Saving',
         items: [
           'Save downloads the dungeon as a file, and Load brings one back.',

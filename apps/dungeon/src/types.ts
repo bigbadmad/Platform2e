@@ -174,6 +174,14 @@ export interface DungeonSettings {
   startDirection: Direction;
 }
 
+/** What the DM has shown the players so far. Drives the player map export. */
+export interface Revealed {
+  /** Ids of the rooms and passages the players have seen. */
+  areas: string[];
+  /** Ids of passages whose secret door has been found. */
+  secretsFound: string[];
+}
+
 export interface DungeonState {
   version: 2;
   settings: DungeonSettings;
@@ -190,4 +198,6 @@ export interface DungeonState {
   selectedRoomId: string | null;
   /** zone id -> dominant monster name. */
   zones: Record<string, string>;
+  /** Absent until the DM reveals something. */
+  revealed?: Revealed;
 }
