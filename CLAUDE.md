@@ -46,4 +46,4 @@ One site: `netlify.toml` at the repo root runs `npm run build:site` and publishe
 
 ## Planned direction
 
-The dice/RNG code, the monster library and the platform chrome are shared. 2e rules tables (character app only so far) and treasure are still to be extracted into `packages/*` once a second app needs them. Next: one login across the apps (Supabase accounts), then cloud saves.
+The dice/RNG code, the monster library and the platform chrome are shared. 2e rules tables (character app only so far) and treasure are still to be extracted into `packages/*` once a second app needs them. Follow the [development plan](PLAN.md). Prioritise tracker recovery and online reliability, then connect the tools before adding optional Supabase accounts and cloud saves.
