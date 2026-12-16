@@ -2,6 +2,8 @@
 
 AD&D 2nd Edition tools for DMs, in one monorepo.
 
+See the [development plan](PLAN.md) for priorities, known issues and verification steps.
+
 | App | Path | What it does |
 |---|---|---|
 | Character generator | `apps/character` | Rolls characters with class/race limits, THAC0, saves and an Excel sheet export |
