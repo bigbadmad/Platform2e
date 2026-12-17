@@ -5,7 +5,7 @@ import {
   applyDamage,
   applyHealing,
   startNewRound,
-  resetEncounter,
+  continueLoot,
   updateCombatant,
   updateCombatantSilent,
 } from '../state.ts';
@@ -217,8 +217,8 @@ export function renderTracker(): HTMLElement {
 
   actions.appendChild(
     iconBtn('fa-solid fa-flag-checkered', 'End Encounter', 'btn btn-ghost', () => {
-      if (confirm('End this encounter and return to setup?')) {
-        resetEncounter();
+      if (confirm('End this encounter and return to setup with your party and session totals?')) {
+        continueLoot();
       }
     }),
   );
@@ -330,6 +330,9 @@ function buildCombatantCard(
   card.appendChild(nameBlock);
 
   // HP controls (monsters/NPCs only)
+  if (c.type === 'player' && c.currentHp !== null && c.maxHp !== null) {
+    nameBlock.appendChild(el('span', { cls: 'card-combat-info', text: `HP at setup · ${c.currentHp}/${c.maxHp}` }));
+  }
   if (c.type !== 'player' && c.currentHp !== null && c.maxHp !== null) {
     card.appendChild(buildHpControls(c));
   }

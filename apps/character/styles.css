@@ -426,9 +426,20 @@ body {
 
 /* -- Export Button -------------------------------------------- */
 .export-wrap {
+  display: grid;
+  gap: 0.45rem;
   padding: 0.6rem 1rem;
   background: var(--parchment-mid);
   border-top: 1px solid var(--parchment-edge);
+}
+
+#tracker-name {
+  width: 100%;
+  min-width: 0;
+  padding: 0.5rem;
+  background: var(--p2e-input-bg);
+  color: var(--p2e-text);
+  border: 1px solid var(--p2e-border);
 }
 
 .export-btn {

@@ -206,6 +206,8 @@ export function removeCombatant(id: string): void {
     ...state,
     combatants: state.combatants.filter((c) => c.id !== id),
   };
+  const room = state.room;
+  if (room && !state.combatants.some(c => room.monsterIds.includes(c.id))) delete state.room;
   notify();
 }
 
@@ -236,7 +238,7 @@ export function applyDamage(id: string, amount: number): void {
   const monstersWithHp = newCombatants.filter((c) => c.type !== 'player' && c.maxHp !== null);
   if (monstersWithHp.length > 0 && monstersWithHp.every((c) => !c.isActive)) {
     // All monsters defeated — generate loot and show the loot screen
-    const loot = generateLoot(monstersWithHp);
+    const loot = generateLoot(monstersWithHp, state.room?.treasure);
     state = { ...state, combatants: newCombatants, phase: 'loot', pendingLoot: loot };
   } else {
     state = { ...state, combatants: newCombatants };
@@ -454,19 +456,27 @@ export function recordLairRoll(type: string, roll: LootResult): void {
   persistState(state);
 }
 
+/** Reset turn-specific fields while retaining previously banked rewards. */
+export function nextSetup(combatants: Combatant[]): AppState {
+  return {
+    ...initialState, sessionLoot: state.sessionLoot, awardedRooms: state.awardedRooms,
+    combatants: combatants.map(c => ({
+      ...c, d10Roll: null, totalInitiative: null, prevInitiative: null, isSurprised: false,
+      isHorsDeCombat: false, atRange: false, targetId: null, isActive: true, action: '',
+    })),
+  };
+}
+
 /** Award individual loot and each current lair roll once, then return to setup. */
 export function saveAndContinueLoot(): void {
   if (!state.pendingLoot) return;
+  if (state.room && state.awardedRooms?.includes(state.room.id)) return continueLoot();
   const all = [state.pendingLoot, ...Object.values(state.pendingLairLoot ?? {})];
   const prev = state.sessionLoot;
 
-  const players = state.combatants
-    .filter((c) => c.type === 'player')
-    .map((c) => ({ ...c, d10Roll: null, totalInitiative: null, prevInitiative: null, isSurprised: false, isHorsDeCombat: false, atRange: false, targetId: null, isActive: true, action: '' }));
-
   state = {
-    ...initialState,
-    combatants: players,
+    ...nextSetup(state.combatants.filter(c => c.type === 'player')),
+    ...(state.room ? { awardedRooms: [...(state.awardedRooms ?? []), state.room.id] } : {}),
     sessionLoot: {
       cp:          prev.cp + all.reduce((s, l) => s + l.cp, 0),
       sp:          prev.sp + all.reduce((s, l) => s + l.sp, 0),
@@ -484,16 +494,13 @@ export function saveAndContinueLoot(): void {
 
 /** Reset session totals to zero. */
 export function clearSession(): void {
-  state = { ...state, sessionLoot: emptySession() };
+  state = { ...state, sessionLoot: emptySession(), awardedRooms: [] };
   notify();
 }
 
 /** Clear loot screen and return to setup with players pre-loaded. */
 export function continueLoot(): void {
-  const players = state.combatants
-    .filter((c) => c.type === 'player')
-    .map((c) => ({ ...c, d10Roll: null, totalInitiative: null, prevInitiative: null, isSurprised: false, isHorsDeCombat: false, atRange: false, targetId: null, isActive: true, action: '' }));
-  state = { ...initialState, combatants: players };
+  state = nextSetup(state.combatants.filter(c => c.type === 'player'));
   notify();
 }
 

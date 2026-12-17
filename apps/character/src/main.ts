@@ -1,5 +1,5 @@
 import { initAnalytics, track } from '@platform2e/analytics';
-import { mountPlatformBar, registerHelp } from '@platform2e/ui';
+import { mountPlatformBar, registerHelp, sendToTracker } from '@platform2e/ui';
 import { Generator } from './generator.js';
 import { HELP } from './help.js';
 
@@ -34,6 +34,21 @@ window.addEventListener('load', () => {
   const gen = new Generator(roll);
   window.gen = gen;
   gen.setup();
+  document.getElementById('send-tracker')?.addEventListener('click', () => {
+    const name = document.querySelector<HTMLInputElement>('#tracker-name')!.value.trim();
+    const data = gen.getCharacterData();
+    const hp = Number(data.hp);
+    if (!name || !Number.isSafeInteger(hp) || hp < 1 || !data.rctnAdj) {
+      alert('Enter a character name and generate Dexterity and hit points first.');
+      return;
+    }
+    // A positive reaction bonus reduces the tracker initiative total.
+    const value = -Number(data.rctnAdj);
+    sendToTracker({ version: 1, kind: 'party', players: [{
+      name, maxHp: hp, currentHp: hp,
+      modifiers: value ? [{ kind: 'dex_reaction', label: 'DEX reaction', value }] : [],
+    }] });
+  });
 
   // Global pass-throughs for inline handlers in index.html
   window.setOne = (ddl, box) => gen.setOne(ddl, box);

@@ -46,7 +46,10 @@ export const HELP: Record<string, HelpTopic> = {
       },
       {
         heading: 'Keeping your character',
-        paragraphs: ['Export to Excel downloads a character sheet. Nothing is stored in the browser, so export before you leave the page.'],
+        paragraphs: [
+          'Export to Excel downloads a character sheet. Export before leaving the page to keep the full sheet.',
+          'Enter a character name and choose Send to tracker to preview the name, hit points and Dexterity reaction adjustment. A reaction bonus lowers the initiative total. Save a party in tracker setup to reuse these details.',
+        ],
       },
     ],
   },

@@ -523,6 +523,20 @@ details[open] .encounter-generator-summary::before { transform: rotate(90deg); }
 }
 .section-header-row h2 { margin-bottom: 0; }
 
+.party-panel, .roster-preview {
+  color: var(--text);
+  background: var(--bg-card);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius);
+  padding: 14px;
+}
+.party-panel summary { color: var(--amber-light); cursor: pointer; }
+.party-panel .setup-toolbar, .roster-preview .setup-toolbar { margin-top: 12px; }
+.party-panel :is(input, select) { width: auto; max-width: 100%; }
+.roster-preview { width: min(95vw, 560px); margin: auto; overflow-wrap: anywhere; }
+.roster-preview::backdrop { background: rgb(0 0 0 / 70%); }
+.roster-preview ul { padding-left: 22px; margin-bottom: 12px; }
+
 .setup-toolbar { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .btn-toolbar { padding: 5px 12px; font-size: 0.82rem; }
 .import-file-input { display: none; }

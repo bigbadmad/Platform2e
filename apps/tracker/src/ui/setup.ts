@@ -1,5 +1,6 @@
 import type { Combatant, CombatantType, Modifier, ModifierKind } from '../types.ts';
 import { exportEncounter } from './saves.ts';
+import { partyPanel } from './roster.ts';
 import { openMonsterLibrary } from './library.ts';
 import { countBucket, track } from '@platform2e/analytics';
 import { rollHD, type MonsterTemplate } from '@platform2e/monsters';
@@ -52,6 +53,9 @@ export function renderSetup(): HTMLElement {
 
   const body = el('div', { cls: 'setup-body' });
   root.appendChild(body);
+  const room = getState().room;
+  if (room) body.append(el('p', { text: `Dungeon room ${room.number}${room.treasure ? ' · ' + room.treasure : ''}` }));
+  body.append(partyPanel());
 
   // -- Combatant list ----------------------------------------------------------
   const listSection = el('section', { cls: 'combatant-list-section' });
@@ -310,7 +314,7 @@ function buildSessionPanel(): HTMLElement {
 
   // Clear button
   const clearBtn = iconBtn('fa-solid fa-trash', 'Clear Session', 'btn btn-ghost btn-clear-session', () => {
-    if (confirm('Clear all session totals? This cannot be undone.')) {
+    if (confirm('Clear all session totals and the record of awarded dungeon rooms? This cannot be undone.')) {
       clearSession();
     }
   });
