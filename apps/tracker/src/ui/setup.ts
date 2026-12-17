@@ -34,10 +34,6 @@ const MOD_KIND_LABELS: Record<ModifierKind, string> = {
 
 let dragId: string | null = null;
 
-// -- Last library selection (used in submit handler for per-monster HP rolling) -
-
-let lastLibraryTemplate: MonsterTemplate | null = null;
-
 // -- Random encounter generator state (persists across re-renders) ------------
 
 let encounterGeneratorOpen = false;
@@ -643,6 +639,7 @@ function buildAddForm(type: CombatantType, onAdd: () => void): HTMLElement {
   let individualTreasureInput: HTMLInputElement | null = null;
   let lairTreasureSelect: HTMLSelectElement | null = null;
   let manualXpInput: HTMLInputElement | null = null;
+  let lastLibraryTemplate: MonsterTemplate | null = null;
   let lootLabel: HTMLElement | null = null;
   let lootRow: HTMLElement | null = null;
   let lootInfoEl: HTMLElement | null = null;
@@ -774,9 +771,9 @@ function buildAddForm(type: CombatantType, onAdd: () => void): HTMLElement {
       return;
     }
     if (hpInput && !hpInput.reportValidity()) return;
-    if (manualXpInput && !manualXpInput.reportValidity()) return;
+    const libTemplate = lastLibraryTemplate;
+    if (!libTemplate && manualXpInput && !manualXpInput.reportValidity()) return;
     const qty = isMonster && qtyInput ? Math.max(1, parseInt(qtyInput.value, 10) || 1) : 1;
-    const libTemplate = isMonster ? lastLibraryTemplate : null;
 
     // Base HP from the form field (used for qty=1 or manual entry)
     const formHp = isMonster && hpInput ? parseInt(hpInput.value, 10) || null : null;

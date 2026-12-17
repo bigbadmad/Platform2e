@@ -62,6 +62,33 @@ it('migrates the same unversioned data on startup and import, then round trips v
   expect(loadEncounter(encoded)).toEqual(loaded);
 });
 
+it('rejects a rolled die without a total but accepts the skipped-turn sentinel', () => {
+  const invalid = { phase: 'initiative', combatants: [{ ...player, totalInitiative: null }] };
+  expect(() => loadEncounter(invalid)).toThrow('totalInitiative');
+  const skipped = { ...player, isHorsDeCombat: true, d10Roll: null, totalInitiative: 99 };
+  expect(loadEncounter({ ...encounter, combatants: [skipped] }).combatants).toEqual([skipped]);
+});
+
+it('validates manual XP only until a library monster supplies its own XP', async () => {
+  const { renderSetup } = await import('./ui/setup.ts');
+  const { getState } = await import('./state.ts');
+  const screen = renderSetup();
+  document.body.append(screen);
+  const name = screen.querySelector<HTMLInputElement>('#name-monster')!;
+  const xp = screen.querySelector<HTMLInputElement>('#xp-monster')!;
+  const add = screen.querySelector<HTMLButtonElement>('.add-form-monster > .btn-primary')!;
+  name.value = 'Custom foe';
+  xp.value = '-1';
+  add.click();
+  expect(getState().combatants).toHaveLength(0);
+  screen.querySelector<HTMLButtonElement>('.btn-library')!.click();
+  document.querySelector<HTMLButtonElement>('.btn-lib-select')!.click();
+  const selected = name.value;
+  add.click();
+  expect(getState().combatants).toMatchObject([{ name: selected, manualXP: expect.any(Number) }]);
+  expect(getState().combatants[0].manualXP).toBeGreaterThanOrEqual(0);
+});
+
 it.each([
   { version: 2 }, { version: 1 }, { phase: 'loot' }, { roundNumber: -1 }, { currentSegment: 0 },
   { combatants: [null] }, { combatants: [player, player] }, { combatants: [{ ...player, d10Roll: 11 }] },

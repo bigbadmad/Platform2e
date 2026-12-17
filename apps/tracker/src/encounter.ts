@@ -44,6 +44,8 @@ function combatant(value: unknown, legacy: boolean, initiative: boolean): Combat
   for (const key of ['totalInitiative', 'prevInitiative']) {
     check(c[key] === null || integer(c[key], 1), key);
   }
+  // A skipped turn can have a 99 sentinel without a die, but every roll needs a segment.
+  check(c.d10Roll === null || c.totalInitiative !== null, 'totalInitiative');
   for (const key of ['isActive', 'isSurprised', 'isHorsDeCombat', 'atRange']) {
     check(typeof c[key] === 'boolean', key);
   }

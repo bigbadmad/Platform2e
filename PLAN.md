@@ -18,7 +18,7 @@ The online findings come from code review and documented limitations. Reproduce 
 - [x] Add a [startup recovery screen](apps/tracker/src/main.ts) for unreadable saves. Preserve the original data for download and offer a valid backup or an explicit reset. Verify recovery survives reload.
 - [x] Simulate blocked storage and quota errors. Keep the encounter playable, show a persistent unsaved warning and offer JSON export from every phase. Clear the warning after a successful save.
 
-[Regression tests](apps/tracker/src/encounter.test.ts) cover import rejection, migration, recovery across reloads and storage failures in all four phases. Pending lair rolls survive export, import and reload, and only the latest roll per type counts towards session totals. All 272 tracker tests and 659 workspace tests passed. Root typecheck and site build passed. The player view was checked locally without a live session.
+[Regression tests](apps/tracker/src/encounter.test.ts) cover import rejection, migration, recovery across reloads and storage failures in all four phases. Pending lair rolls survive export, import and reload, and only the latest roll per type counts towards session totals. Tests also cover missing initiative totals and switching from manual XP to library monsters. All 274 tracker tests and 661 workspace tests passed. Root typecheck and site build passed. The player view was checked locally without a live session.
 
 ### 2. Let the DM recover an expired session
 
