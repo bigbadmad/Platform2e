@@ -24,7 +24,7 @@ export interface Combatant {
   id: string;
   name: string;
   type: CombatantType;
-  /** Only meaningful for monsters/NPCs; players track their own HP. */
+  /** Monster HP is tracked live. Players can carry a snapshot from the character generator. */
   maxHp: number | null;
   currentHp: number | null;
   /** Standing modifiers that always apply (weapon, dex, etc.). */
@@ -163,4 +163,6 @@ export interface AppState {
   encounterId?: string;
   /** Latest remote Done taps; only meaningful while it matches the current segment. */
   segmentDone?: SegmentDone;
+  room?: { id: string; number: number; treasure: string; monsterIds: string[] };
+  awardedRooms?: string[];
 }

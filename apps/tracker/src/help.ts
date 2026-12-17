@@ -19,6 +19,13 @@ export const HELP: Record<string, HelpTopic> = {
         ],
       },
       {
+        heading: 'Moving between tools',
+        paragraphs: [
+          'Send a character or a dungeon room from the other tools. Review the roster and choose how to combine it with your setup. Export the current encounter before replacing a fight in progress.',
+          'Open Saved parties to store players, hit points and modifiers in this browser. Preview a saved party to add it or replace the current players. Monsters and turn rolls stay out of the party.',
+        ],
+      },
+      {
         heading: 'Random encounters',
         paragraphs: ['Pick a terrain and press Generate for a random encounter. Reroll gives another one. Then add it to the combatants.'],
       },
@@ -94,7 +101,7 @@ export const HELP: Record<string, HelpTopic> = {
         heading: 'Other buttons',
         items: [
           'Re-enter Initiative goes back to the initiative screen without ending the encounter.',
-          'End Encounter asks you to confirm, then clears the whole encounter, players included, and returns to a blank setup screen.',
+          'End Encounter asks you to confirm, then returns to setup with the players and previous session totals.',
         ],
       },
       {
@@ -123,7 +130,7 @@ export const HELP: Record<string, HelpTopic> = {
       {
         heading: 'Finishing',
         items: [
-          'Save Loot & XP to Session adds it to the running totals on the setup screen.',
+          'Save Loot & XP to Session adds the awards to the running totals on the setup screen. Each dungeon room can be awarded once per session. Clearing session totals also clears this record.',
           'Continue without Saving returns to setup without recording it.',
           'Your players stay in the roster either way.',
         ],

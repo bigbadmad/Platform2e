@@ -1,3 +1,4 @@
+import { roomTreasure } from '@platform2e/monsters';
 import { migrateCombatant } from './combat.ts';
 import type { AppState, Combatant, SessionLoot } from './types.ts';
 
@@ -99,6 +100,13 @@ export function loadEncounter(value: unknown): AppState {
   const combatants = s.combatants.map(c => combatant(c, legacy, phase === 'initiative'));
   check(new Set(combatants.map(c => c.id)).size === combatants.length, 'duplicate combatant ID');
   validateLoot(s.sessionLoot, false);
+  if (s.awardedRooms !== undefined) check(strings(s.awardedRooms), 'awardedRooms');
+  if (s.room !== undefined) {
+    record(s.room);
+    check(id(s.room.id) && integer(s.room.number, 1) && typeof s.room.treasure === 'string'
+      && strings(s.room.monsterIds), 'room');
+    roomTreasure(s.room.treasure);
+  }
   if (s.pendingLoot !== null) validateLoot(s.pendingLoot, true);
   check((phase === 'loot') === (s.pendingLoot !== null), 'pendingLoot');
   if (s.pendingLairLoot !== undefined) {

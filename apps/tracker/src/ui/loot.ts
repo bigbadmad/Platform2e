@@ -30,8 +30,10 @@ export function renderLoot(): HTMLElement {
 
   // -- Individual treasure ----------------------------------------------------
   const individualSection = el('section', { cls: 'loot-section' });
-  individualSection.appendChild(el('h2', { cls: 'loot-section-title', text: 'Individual Treasure' }));
-  individualSection.appendChild(el('p', { cls: 'loot-section-hint', text: 'Found on the bodies of the slain.' }));
+  const room = getState().room;
+  individualSection.appendChild(el('h2', { cls: 'loot-section-title', text: room?.treasure ? 'Individual & Room Treasure' : 'Individual Treasure' }));
+  individualSection.appendChild(el('p', { cls: 'loot-section-hint', text: room?.treasure
+    ? `Includes room ${room.number} treasure — ${room.treasure}` : 'Found on the bodies of the slain.' }));
 
   buildCoinBlock(pendingLoot, individualSection);
   buildGemBlock(pendingLoot.gems, individualSection);

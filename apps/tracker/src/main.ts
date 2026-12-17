@@ -15,6 +15,7 @@ import { dmIsMidEdit } from './ui/editing.ts';
 import { maxInitiativeSegment, nextActiveSegment } from './combat.ts';
 import { HELP } from './help.ts';
 import { mountSaveWarning, startWithRecovery } from './ui/saves.ts';
+import { listenForRosters } from './ui/roster.ts';
 
 initAnalytics();
 registerHelp({
@@ -82,6 +83,7 @@ startWithRecovery(appEl, () => {
   renderApp();
   mountSessionBar();
   publishCurrent();
+  listenForRosters();
 });
 
 // -- Keyboard navigation (combat phase only) -----------------------------------
@@ -90,6 +92,7 @@ startWithRecovery(appEl, () => {
 // Space is also ignored on a focused button or link so keyboard users can still activate it; → always works.
 
 document.addEventListener('keydown', (e: KeyboardEvent) => {
+  if (document.querySelector('dialog[open]')) return;
   const { phase, combatants, currentSegment, inSurprisePhase } = getState();
   if (phase !== 'combat') return;
 

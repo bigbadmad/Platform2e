@@ -39,6 +39,7 @@ export const HELP: Record<string, HelpTopic> = {
         heading: 'Rooms and notes',
         paragraphs: [
           'Click a room on the map, or in the Room Key, to highlight it. The Room Key lists every room with its contents, and you can add notes to any room.',
+          'For a room with monsters, Send to tracker previews the inhabitants with rolled hit points. Giant ants use the warrior variant and giant spiders use the large variant. Room treasure is included when you defeat the monsters.',
         ],
       },
       {

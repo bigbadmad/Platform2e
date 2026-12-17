@@ -41,9 +41,11 @@ The online findings come from code review and documented limitations. Reproduce 
 
 ## Phase 2 — Connect the tools
 
-- [ ] Define a versioned character format. Send a generated character to tracker setup and save reusable parties locally. Verify names, HP and modifiers survive a round trip.
-- [ ] Send a dungeon encounter into tracker setup. Preview the roster and let the DM choose how to handle an existing encounter.
-- [ ] Share treasure and 2e rules through packages when a second tool needs them. Carry XP and loot between encounters without double-counting a saved award.
+- [x] Define a versioned character format. Send a generated character to tracker setup and save reusable parties locally. Verify names, HP and modifiers survive a round trip.
+- [x] Send a dungeon encounter into tracker setup. Preview the roster and let the DM choose how to handle an existing encounter.
+- [x] Share treasure and 2e rules through packages when a second tool needs them. Carry XP and loot between encounters without double-counting a saved award.
+
+All 667 workspace tests, root typecheck and the site build passed. In Chrome on the local production build, a generated fighter kept her name, HP and Dexterity adjustment through party save and reload. Cancelling a dungeon preview preserved initiative. Replacing the party kept the room monsters. [Tracker tests](apps/tracker/src/roster.test.ts) cover duplicate room awards and skipped loot. [Dungeon tests](apps/dungeon/src/tests/monsterLibrary.test.ts) cover every generated monster and treasure format.
 
 ## Phase 3 — Optional accounts and cloud saves
 

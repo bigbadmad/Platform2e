@@ -50,6 +50,8 @@ Use `-w apps/<name>` to target one app, for example `npm test -w apps/dungeon`.
 
 The whole platform is one site (see `netlify.toml`): the launcher at `/` and the tools at `/character/`, `/dungeon/` and `/tracker/`. Players join a tracker session at `/tracker/play.html?code=…`.
 
+Use **Send to tracker** on a named character or a populated dungeon room to preview the roster. The tools must share an origin, so use `npm run build:site` and `npm run preview:site` for local testing. The transfer uses the tracker tab's session storage. **Saved parties** in setup keeps named groups in local storage, including HP and modifiers. Saving a dungeon award records the room in the current session to prevent duplicate awards. **Clear Session** clears that record along with the totals.
+
 The tools were previously separate sites, and those keep running untouched. The platform site holds its own built copy of each tool and does not link to the old ones. If you later want the old addresses to forward here, add redirects on the old sites (Netlify normally passes the query string through, but test a real `play.html?code=…` join link first). Anything saved in a browser (an encounter in progress, a saved dungeon) belongs to one address, so move it with the tracker's Export/Import and the dungeon's Save/Load.
 
 ## Analytics
