@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from 'vitest';
 import { createInitialState, generateStart, generateAll } from '../generator.js';
-import { drawDungeon } from '../ui/map.js';
+import { getState, setState, subscribe } from '../state.js';
+import { drawDungeon, initMap, renderMap, setRevealMode } from '../ui/map.js';
 import { playerView, revealAll, revealEntrance, toggleArea, toggleSecretFound, reachableAreas, isSecretDoor } from '../reveal.js';
 import { advance, opposite, rectCells } from '../geometry.js';
 import type { Corridor, DungeonState } from '../types.js';
@@ -71,6 +72,67 @@ function secretCase(): { state: DungeonState; door: Corridor } {
   }
   throw new Error('no suitable seed');
 }
+
+describe('keyboard reveal controls', () => {
+  it('cycles with one tab stop and preserves focus and pressed state after each redraw', () => {
+    const { state, door } = secretCase();
+    document.body.innerHTML = '<svg id="dungeon-map"><g id="map-elements"></g></svg>';
+    initMap();
+    setState(() => state);
+    const unsubscribe = subscribe(() => renderMap(getState()));
+    const key = (value: string) => document.activeElement!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: value, bubbles: true, cancelable: true }),
+    );
+    const tabStop = () => {
+      const stops = document.querySelectorAll<SVGElement>('[tabindex="0"]');
+      expect(stops).toHaveLength(1);
+      return stops[0];
+    };
+    try {
+      renderMap(state);
+      setRevealMode(true);
+      tabStop().focus();
+      expect(document.activeElement?.getAttribute('aria-label')).toBe('Passage 1');
+      key('ArrowLeft');
+      expect(tabStop().getAttribute('aria-label')).toMatch(/^Secret door/);
+      key('ArrowRight');
+      expect(document.activeElement).toBe(tabStop());
+
+      const svg = document.querySelector('svg')!;
+      svg.dispatchEvent(new MouseEvent('mousedown'));
+      svg.dispatchEvent(new MouseEvent('mousemove', { clientX: 20 }));
+      svg.dispatchEvent(new MouseEvent('mouseup'));
+      tabStop().dispatchEvent(new MouseEvent('click', { detail: 1 }));
+      expect(tabStop().getAttribute('aria-pressed')).toBe('false');
+
+      for (const label of ['Passage 1', 'Room 1', 'Secret door at passage ' + (state.corridors.indexOf(door) + 1)]) {
+        const target = document.querySelector<SVGElement>(`[aria-label="${label}"]`)!;
+        target.focus();
+        expect(target.getAttribute('role')).toBe('button');
+        expect(key('Enter')).toBe(false);
+        expect(document.activeElement).toBe(tabStop());
+        expect(tabStop().getAttribute('aria-label')).toBe(label);
+        expect(tabStop().getAttribute('aria-pressed')).toBe('true');
+        expect(key(' ')).toBe(false);
+        expect(document.activeElement).toBe(tabStop());
+        expect(tabStop().getAttribute('aria-pressed')).toBe('false');
+      }
+      setRevealMode(false);
+      expect(svg.querySelector('[data-reveal]')).toBeNull();
+    } finally {
+      unsubscribe();
+      setRevealMode(false);
+      document.body.replaceChildren();
+    }
+  });
+
+  it('keeps keyboard controls out of both exports', () => {
+    const state = revealAll(full(1));
+    for (const map of [playerSvg(state), dmSvg(state)]) {
+      expect(map.querySelector('[tabindex], [aria-pressed], [data-reveal]')).toBeNull();
+    }
+  });
+});
 
 describe('the player map drawing', () => {
   it('draws nothing but the frame when nothing is revealed', () => {

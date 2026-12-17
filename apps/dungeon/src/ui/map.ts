@@ -166,6 +166,9 @@ const CONTENT_GLYPH: Record<string, string> = {
 
 export function renderMap(state: DungeonState): void {
   _lastState = state;
+  const active = document.activeElement;
+  const focused = _mapGroup.contains(active) ? active?.getAttribute('data-reveal') : null;
+  const previous = _mapGroup.querySelector('[data-reveal][tabindex="0"]')?.getAttribute('data-reveal');
   while (_mapGroup.firstChild) _mapGroup.removeChild(_mapGroup.firstChild);
 
   if (state.seed !== _lastSeed || !state.started) {
@@ -178,6 +181,13 @@ export function renderMap(state: DungeonState): void {
 
   if (!_userMoved) autoFit(state);
   else applyTransform();
+
+  if (_revealMode) {
+    const targets = [..._mapGroup.querySelectorAll<SVGElement>('[data-reveal]')];
+    const target = targets.find(t => t.dataset.reveal === (focused ?? previous)) ?? targets[0];
+    if (target) target.tabIndex = 0;
+    if (focused && target) target.focus({ preventScroll: true });
+  }
 }
 
 export interface DrawOptions {
@@ -219,7 +229,7 @@ export function drawDungeon(g: SVGGElement, state: DungeonState, opts: DrawOptio
     } else if (opts.reveal && isSecretDoor(c)) {
       renderDoor(g, c, c.doorType, {
         found: found.has(c.id),
-        toggle: () => { if (_moved <= 3) setState(st => toggleSecretFound(st, c.id)); },
+        passage: state.corridors.indexOf(c) + 1,
       });
     } else {
       renderDoor(g, c, c.doorType);
@@ -252,26 +262,53 @@ function rectPath(r: GridRect): string {
   return `M${r.x * CELL} ${r.y * CELL}h${r.w * CELL}v${r.h * CELL}h${-r.w * CELL}z`;
 }
 
+// One tab stop keeps even a large dungeon easy to exit. Arrow keys follow drawing order.
+function revealButton(target: SVGElement, key: string, label: string, pressed: boolean, toggle: () => void): void {
+  target.dataset.reveal = key;
+  target.tabIndex = -1;
+  target.setAttribute('role', 'button');
+  target.setAttribute('aria-label', label);
+  target.setAttribute('aria-pressed', String(pressed));
+  target.addEventListener('click', e => {
+    if (e.detail === 0 || _moved <= 3) toggle();
+  });
+  target.addEventListener('keydown', e => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      if (!e.repeat) toggle();
+      return;
+    }
+    const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1
+      : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const targets = [..._mapGroup.querySelectorAll<SVGElement>('[data-reveal]')];
+    const next = targets[(targets.indexOf(target) + step + targets.length) % targets.length];
+    const current = _mapGroup.querySelector<SVGElement>('[data-reveal][tabindex="0"]');
+    if (current) current.tabIndex = -1;
+    next.tabIndex = 0;
+    next.focus();
+  });
+}
+
 function renderFloors(
   g: SVGGElement, state: DungeonState, opts: DrawOptions, isVis: (id: string) => boolean, revealed: ReadonlySet<string>,
 ): void {
   const revealMode = !opts.player && opts.reveal;
-  const toggle = (id: string) => () => {
-    if (_moved > 3) return; // that was a drag, not a click
-    setState(s => toggleArea(s, id));
-  };
+  const toggle = (id: string) => () => setState(s => toggleArea(s, id));
 
   // Passages and junctions share one path, except in reveal mode where each can be clicked.
   const corridors = state.corridors.filter(c => isVis(c.id));
   let d = '';
   for (const c of corridors) d += rectPath(c.rect);
   if (revealMode) {
-    for (const c of corridors) {
+    for (const [i, c] of corridors.entries()) {
       const fill = revealed.has(c.id) ? FLOOR : UNSEEN;
       const path = el<SVGPathElement>('path', {
         d: rectPath(c.rect), fill, stroke: fill, 'stroke-width': 0.6, 'data-corridor-id': c.id, style: 'cursor:pointer',
       });
-      path.addEventListener('click', toggle(c.id));
+      revealButton(path, 'passage:' + c.id, `Passage ${i + 1}`, revealed.has(c.id), toggle(c.id));
       g.appendChild(path);
     }
   } else {
@@ -279,7 +316,7 @@ function renderFloors(
   }
 
   const rooms = state.rooms.filter(r => isVis(r.id));
-  for (const room of rooms) {
+  for (const [i, room] of rooms.entries()) {
     if (opts.player) {
       // Plain floor: a zone tint would hint at which rooms belong together.
       g.appendChild(el('path', { d: cellPath(roomCells(room)), fill: FLOOR, stroke: FLOOR, 'stroke-width': 0.6, 'pointer-events': 'none' }));
@@ -293,7 +330,9 @@ function renderFloors(
       d: cellPath(roomCells(room)), fill, stroke: fill, 'stroke-width': 0.6,
       'data-room-id': room.id, style: 'cursor:pointer',
     });
-    path.addEventListener('click', revealMode ? toggle(room.id) : () => {
+    if (revealMode) {
+      revealButton(path, 'room:' + room.id, `Room ${i + 1}`, revealed.has(room.id), toggle(room.id));
+    } else path.addEventListener('click', () => {
       if (_moved > 3) return; // that was a drag, not a click
       setState(s => ({ ...s, selectedRoomId: s.selectedRoomId === room.id ? null : room.id }));
     });
@@ -374,7 +413,7 @@ function entryFace(rect: GridRect, dir: Direction): { x1: number; y1: number; x2
 }
 
 /** In reveal mode a secret door is clickable, and rings green once the players have found it. */
-interface SecretMark { found: boolean; toggle: () => void }
+interface SecretMark { found: boolean; passage: number }
 
 function renderDoor(g0: SVGGElement, corridor: Corridor, doorType: DoorType, mark?: SecretMark): void {
   const f = entryFace(corridor.rect, corridor.direction);
@@ -406,7 +445,8 @@ function renderDoor(g0: SVGGElement, corridor: Corridor, doorType: DoorType, mar
         x: cx - CELL / 2, y: cy - CELL / 2, width: CELL, height: CELL,
         fill: 'transparent', 'pointer-events': 'all', style: 'cursor:pointer',
       });
-      hit.addEventListener('click', mark.toggle);
+      revealButton(hit, 'secret:' + corridor.id, `Secret door at passage ${mark.passage}`, mark.found,
+        () => setState(s => toggleSecretFound(s, corridor.id)));
       g.appendChild(hit);
     }
     g0.appendChild(g);

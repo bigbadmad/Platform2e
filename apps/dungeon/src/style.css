@@ -127,8 +127,13 @@ header h1 {
 }
 
 #btn-reveal[aria-pressed='true'] {
-  background: var(--p2e-accent-dim);
+  background: var(--p2e-btn-primary-bg);
   color: var(--p2e-text-bright);
+}
+
+#dungeon-map [data-reveal]:focus-visible {
+  outline: 3px solid #005fcc;
+  outline-offset: 1px;
 }
 
 #status-line {
