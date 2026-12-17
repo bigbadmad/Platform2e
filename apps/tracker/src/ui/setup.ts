@@ -1,5 +1,5 @@
 import type { Combatant, CombatantType, Modifier, ModifierKind } from '../types.ts';
-import type { AppState } from '../types.ts';
+import { exportEncounter } from './saves.ts';
 import { openMonsterLibrary } from './library.ts';
 import { countBucket, track } from '@platform2e/analytics';
 import { rollHD, type MonsterTemplate } from '@platform2e/monsters';
@@ -331,17 +331,7 @@ function buildExportImportToolbar(): HTMLElement {
 
   // Export
   toolbar.appendChild(
-    iconBtn('fa-solid fa-file-export', 'Export', 'btn btn-secondary btn-toolbar', () => {
-      const json = JSON.stringify(getState(), null, 2);
-      const blob = new Blob([json], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'encounter.json';
-      a.click();
-      URL.revokeObjectURL(url);
-      track('tracker_exported');
-    }),
+    iconBtn('fa-solid fa-file-export', 'Export', 'btn btn-secondary btn-toolbar', exportEncounter),
   );
 
   // Import — hidden file input triggered by a visible button
@@ -356,17 +346,13 @@ function buildExportImportToolbar(): HTMLElement {
     const reader = new FileReader();
     reader.onload = (ev) => {
       try {
-        const parsed = JSON.parse(ev.target?.result as string) as AppState;
-        if (!parsed.phase || !Array.isArray(parsed.combatants)) {
-          alert('Invalid encounter file.');
-          return;
-        }
-        importState(parsed);
+        importState(JSON.parse(ev.target?.result as string));
         track('tracker_imported');
-      } catch {
-        alert('Could not read encounter file.');
+      } catch (error) {
+        alert(error instanceof Error && !(error instanceof SyntaxError) ? error.message : 'Could not read encounter file.');
       }
     };
+    reader.onerror = () => alert('Could not read encounter file.');
     reader.readAsText(file);
     fileInput.value = '';
   });
@@ -571,7 +557,7 @@ function buildEditPanel(c: Combatant): HTMLElement {
     }) as HTMLInputElement;
     xpInput.addEventListener('change', () => {
       const v = parseInt(xpInput.value, 10);
-      updateCombatant(c.id, { manualXP: isNaN(v) ? undefined : v });
+      if (xpInput.reportValidity()) updateCombatant(c.id, { manualXP: isNaN(v) ? undefined : v });
     });
 
     lootRow.append(indInput, lairSel, xpInput);
@@ -787,6 +773,8 @@ function buildAddForm(type: CombatantType, onAdd: () => void): HTMLElement {
       alert('Please enter a name.');
       return;
     }
+    if (hpInput && !hpInput.reportValidity()) return;
+    if (manualXpInput && !manualXpInput.reportValidity()) return;
     const qty = isMonster && qtyInput ? Math.max(1, parseInt(qtyInput.value, 10) || 1) : 1;
     const libTemplate = isMonster ? lastLibraryTemplate : null;
 

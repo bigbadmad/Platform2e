@@ -1,10 +1,9 @@
-import type { AppState, Combatant, LootResult, SessionLoot } from './types.ts';
+import type { AppState, Combatant, LootResult } from './types.ts';
 import {
   applyDeclaredAction,
   applyDeclaredAdjustments,
   calcInitiative,
   cleanAdjustments,
-  migrateCombatant,
   canActThisRound,
   firstActiveSegment,
   maxInitiativeSegment,
@@ -13,16 +12,13 @@ import {
   type DeclaredKind,
 } from './combat.ts';
 import { generateLoot } from './data/loot.ts';
+import { emptySession, encodeEncounter, loadEncounter } from './encounter.ts';
 
 function newId(): string {
   return crypto.randomUUID().slice(0, 8);
 }
 
 // -- Initial state -------------------------------------------------------------
-
-function emptySession(): SessionLoot {
-  return { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0, gems: [], jewelry: [], magicItems: [], xp: 0 };
-}
 
 const initialState: AppState = {
   phase: 'setup',
@@ -37,44 +33,84 @@ const initialState: AppState = {
 // -- localStorage persistence --------------------------------------------------
 
 const STORAGE_KEY = 'adnd-tracker';
+const BACKUP_KEY = STORAGE_KEY + '-backup';
+
+interface Recovery {
+  raw: string;
+  backup: AppState | null;
+}
+
+let recovery: Recovery | null = null;
+let lastGood: string | null = null;
+let readBlocked = false;
+let unsaved = false;
+let onSaveStatus: ((failed: boolean) => void) | undefined;
+
+export function registerSaveStatus(listener: (failed: boolean) => void): void {
+  onSaveStatus = listener;
+  listener(unsaved);
+}
 
 function persistState(s: AppState): void {
+  if (recovery) return;
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
-  } catch { /* quota exceeded or unavailable */ }
+    // Access can return mid-game. Never overwrite a save we couldn't inspect at startup.
+    if (readBlocked) {
+      if (localStorage.getItem(STORAGE_KEY) !== null) return;
+      readBlocked = false;
+    }
+    const encoded = encodeEncounter(s);
+    loadEncounter(JSON.parse(encoded));
+    localStorage.setItem(STORAGE_KEY, encoded);
+    // Only rotate a known good save after the primary write succeeds.
+    if (lastGood !== null && lastGood !== encoded) {
+      try { localStorage.setItem(BACKUP_KEY, lastGood); } catch { /* Backup is best effort. */ }
+    }
+    lastGood = encoded;
+    unsaved = false;
+  } catch {
+    unsaved = true;
+  }
+  onSaveStatus?.(unsaved);
 }
 
 function loadPersistedState(): AppState {
+  let raw: string | null;
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return structuredClone(initialState);
-    const parsed = JSON.parse(raw) as Partial<AppState>;
-    if (!parsed.phase || !Array.isArray(parsed.combatants)) return structuredClone(initialState);
-    // Migrate: ensure fields added after initial release exist in old saves
-    const combatants: Combatant[] = parsed.combatants.map((c) => migrateCombatant({
-      ...c,
-      prevInitiative: c.prevInitiative ?? null,
-      isHorsDeCombat: (c.isHorsDeCombat as boolean | undefined) ?? false,
-      atRange: (c.atRange as boolean | undefined) ?? false,
-      targetId: (c.targetId as string | null | undefined) ?? null,
-    }, parsed.phase === 'initiative'));
-    return {
-      ...structuredClone(initialState),
-      ...parsed,
-      combatants,
-      pendingLoot: parsed.pendingLoot ?? null,
-      sessionLoot: (parsed.sessionLoot as SessionLoot | undefined) ?? emptySession(),
-      // A save made mid-encounter before encounter ids existed still needs one to accept remote declarations.
-      ...(parsed.phase !== 'setup' && !parsed.encounterId ? { encounterId: crypto.randomUUID() } : {}),
-    };
+    raw = localStorage.getItem(STORAGE_KEY);
   } catch {
+    readBlocked = true;
+    unsaved = true;
+    return structuredClone(initialState);
+  }
+  if (raw === null) return structuredClone(initialState);
+  try {
+    const loaded = loadEncounter(JSON.parse(raw));
+    lastGood = raw;
+    return loaded;
+  } catch {
+    recovery = { raw, backup: null };
+    try {
+      const backup = localStorage.getItem(BACKUP_KEY);
+      if (backup !== null) recovery.backup = loadEncounter(JSON.parse(backup));
+    } catch { /* Never offer an unreadable backup. */ }
     return structuredClone(initialState);
   }
 }
 
-// -- State singleton -----------------------------------------------------------
+let state = loadPersistedState();
 
-let state: AppState = loadPersistedState();
+export function getRecovery(): Recovery | null {
+  return recovery;
+}
+
+export function resolveRecovery(choice: 'backup' | 'reset'): boolean {
+  if (!recovery || (choice === 'backup' && !recovery.backup)) return false;
+  state = choice === 'backup' ? recovery.backup! : structuredClone(initialState);
+  recovery = null;
+  persistState(state);
+  return true;
+}
 
 /**
  * Why a render was requested. `remote` changes arrive from the network while the DM may be mid-edit,
@@ -219,20 +255,8 @@ export function applyHealing(id: string, amount: number): void {
 }
 
 /** Replace the entire app state (used for JSON import). */
-export function importState(newState: AppState): void {
-  // Migrate: ensure fields added after initial release exist in imported files
-  const combatants: Combatant[] = newState.combatants.map((c) => migrateCombatant({
-    ...c,
-    prevInitiative: c.prevInitiative ?? null,
-    isHorsDeCombat: (c.isHorsDeCombat as boolean | undefined) ?? false,
-    atRange: (c.atRange as boolean | undefined) ?? false,
-    targetId: (c.targetId as string | null | undefined) ?? null,
-  }, newState.phase === 'initiative'));
-  state = {
-    ...newState,
-    combatants,
-    ...(newState.phase !== 'setup' && !newState.encounterId ? { encounterId: crypto.randomUUID() } : {}),
-  };
+export function importState(input: unknown): void {
+  state = loadEncounter(input);
   notify();
 }
 
