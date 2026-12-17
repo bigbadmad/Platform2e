@@ -140,6 +140,12 @@ export function validateState(value: unknown): string | null {
     }
   }
 
+  if (s.revealed !== undefined) {
+    const r = s.revealed;
+    const idList = (v: unknown): boolean => Array.isArray(v) && v.length <= MAX_ROOMS + MAX_CORRIDORS && v.every(isStr);
+    if (!isObj(r) || !idList(r.areas) || !idList(r.secretsFound)) return '"revealed" is invalid';
+  }
+
   if (cells > MAX_TOTAL_CELLS) return 'the map is far larger than any generated dungeon';
 
   for (const [i, r] of (s.rollHistory as unknown[]).entries()) {

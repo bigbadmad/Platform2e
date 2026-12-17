@@ -45,6 +45,12 @@ one roll at a time and watch it grow.
   survives the tab being reloaded or discarded while you're busy elsewhere.
   **New** clears it. It lives in this browser only; use Save for a copy you
   can keep or move.
+- **Player map** — turn on **Reveal** and click rooms, passages and secret
+  doors to show the players what they have explored, then **Export Player
+  Map** for a PNG of only that. A secret door looks like plain wall until you
+  mark it found, and anything reachable only through it stays hidden. The
+  export leaves out room numbers, contents and the seed. What you revealed is
+  saved with the dungeon.
 - **Save / Load** the dungeon as JSON, and **Export PNG** of the whole map
   (with scale bar and seed). Files from before version 2 can't be loaded.
 
@@ -88,12 +94,13 @@ src/
   geometry.ts       # grid maths, room shapes/masks, ownership + clearance checks
   tables.ts         # weighted random tables (AD&D DMG-style) and dice mapping
   content.ts        # monsters, treasure, special rooms, trap descriptions
+  reveal.ts         # what the players can see: reveal state, secret doors, player view
   rng.ts            # seedable PRNG
   state.ts          # app state store, save/load
   types.ts          # shared type definitions
   ui/
     controls.ts     # settings, generation controls, roll log
-    map.ts          # SVG map rendering, pan/zoom, PNG export
+    map.ts          # SVG map rendering, reveal mode, pan/zoom, PNG export
     roomkey.ts      # room key panel
   tests/            # vitest unit tests
 ```

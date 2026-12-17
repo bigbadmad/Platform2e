@@ -14,6 +14,7 @@
         <button id="btn-save">Save</button>
         <button id="btn-load">Load</button>
         <button id="btn-export-png">Export PNG</button>
+        <button id="btn-export-player" title="A map of only what you have revealed, without the seed">Export Player Map</button>
         <input type="file" id="file-input" accept=".json" style="display:none" />
       </div>
     </header>
@@ -53,7 +54,17 @@
           <button id="btn-next">Generate Next</button>
           <button id="btn-finish" class="secondary">Finish Dungeon</button>
           <button id="btn-fit" class="secondary">Fit</button>
+          <button id="btn-reveal" class="secondary" aria-pressed="false">Reveal</button>
           <button id="btn-reset" class="secondary">New</button>
+        </div>
+        <div id="reveal-controls" style="display:none">
+          <div id="reveal-buttons">
+            <button id="btn-reveal-entrance" class="secondary small">Show entrance</button>
+            <button id="btn-reveal-all" class="secondary small">Show all</button>
+            <button id="btn-hide-all" class="secondary small">Hide all</button>
+          </div>
+          <div id="reveal-hint">Click a room, passage or secret door (S) to toggle it. Or Tab to the map, use arrow keys to move and press Enter or Space to toggle.</div>
+          <div id="reveal-status"></div>
         </div>
         <div id="status-line"></div>
         <div id="roll-results"></div>

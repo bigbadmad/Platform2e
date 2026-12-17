@@ -106,6 +106,36 @@ header h1 {
   flex-shrink: 0;
 }
 
+#reveal-controls {
+  padding: 0 12px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+#reveal-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+#reveal-hint,
+#reveal-status {
+  font-size: 0.85rem;
+  color: var(--p2e-text-muted);
+}
+
+#btn-reveal[aria-pressed='true'] {
+  background: var(--p2e-btn-primary-bg);
+  color: var(--p2e-text-bright);
+}
+
+#dungeon-map [data-reveal]:focus-visible {
+  outline: 3px solid #005fcc;
+  outline-offset: 1px;
+}
+
 #status-line {
   padding: 0 12px 10px;
   font-size: 0.85rem;

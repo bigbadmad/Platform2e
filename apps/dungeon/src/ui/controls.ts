@@ -1,5 +1,6 @@
 import type { DungeonState, RollRecord, Direction, DungeonSize } from '../types.js';
-import { setState, resetState } from '../state.js';
+import { getState, setState, resetState } from '../state.js';
+import { playerView, revealEntrance, revealAll, hideAll } from '../reveal.js';
 import {
   createInitialState,
   generateStart,
@@ -9,7 +10,7 @@ import {
 } from '../generator.js';
 import { track } from '@platform2e/analytics';
 import { hashSeed, randomSeed } from '@platform2e/dice';
-import { fitView } from './map.js';
+import { fitView, isRevealMode, setRevealMode } from './map.js';
 
 function readSettings() {
   const level = Math.min(10, Math.max(1, parseInt((document.getElementById('setting-level') as HTMLInputElement).value, 10) || 1));
@@ -45,6 +46,18 @@ export function initControls(): void {
   btnFinish.addEventListener('click', () => setState(s => generateAll(s)));
   btnFit.addEventListener('click', () => fitView());
 
+  document.getElementById('btn-reveal')!.addEventListener('click', () => {
+    setRevealMode(!isRevealMode());
+    renderControls(getState());
+  });
+  document.getElementById('btn-reveal-entrance')!.addEventListener('click', () => setState(revealEntrance));
+  document.getElementById('btn-reveal-all')!.addEventListener('click', () => setState(revealAll));
+  document.getElementById('btn-hide-all')!.addEventListener('click', () => {
+    if (confirm('Hide everything from the players again? Secret doors you marked found go back to hidden.')) {
+      setState(hideAll);
+    }
+  });
+
   btnReset.addEventListener('click', () => {
     if (confirm('Start a new dungeon? The current one will be lost unless you saved it.')) {
       resetState();
@@ -67,6 +80,8 @@ export function renderControls(state: DungeonState): void {
   btnFinish.disabled = done;
   btnNext.textContent = done && state.started ? 'Complete' : 'Generate Next';
 
+  renderRevealControls(state);
+
   if (state.started) {
     const target = roomTarget(state.settings.size, state.seed);
     status.textContent =
@@ -75,6 +90,28 @@ export function renderControls(state: DungeonState): void {
   } else {
     status.textContent = '';
   }
+}
+
+function renderRevealControls(state: DungeonState): void {
+  const view = state.started ? playerView(state) : null;
+  const on = isRevealMode() && state.started;
+
+  const btnReveal = document.getElementById('btn-reveal') as HTMLButtonElement;
+  btnReveal.textContent = on ? 'Done revealing' : 'Reveal';
+  btnReveal.setAttribute('aria-pressed', String(on));
+  btnReveal.disabled = !state.started;
+  (document.getElementById('reveal-controls') as HTMLDivElement).style.display = on ? '' : 'none';
+  (document.getElementById('btn-export-player') as HTMLButtonElement).disabled = !view || view.visible.size === 0;
+
+  const status = document.getElementById('reveal-status') as HTMLDivElement;
+  if (!view) {
+    status.textContent = '';
+    return;
+  }
+  const seen = view.rooms.length;
+  status.textContent =
+    `Players can see ${seen} of ${state.rooms.length} rooms.` +
+    (view.blocked > 0 ? ` ${view.blocked} shown here but hidden from them behind a secret door nobody has found.` : '');
 }
 
 // ── Roll log ────────────────────────────────────────────────────────────────
