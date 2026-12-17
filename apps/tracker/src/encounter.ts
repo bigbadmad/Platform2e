@@ -99,6 +99,15 @@ export function loadEncounter(value: unknown): AppState {
   validateLoot(s.sessionLoot, false);
   if (s.pendingLoot !== null) validateLoot(s.pendingLoot, true);
   check((phase === 'loot') === (s.pendingLoot !== null), 'pendingLoot');
+  if (s.pendingLairLoot !== undefined) {
+    record(s.pendingLairLoot);
+    record(s.pendingLoot);
+    const types = s.pendingLoot.lairTypes;
+    for (const [type, roll] of Object.entries(s.pendingLairLoot)) {
+      check(Array.isArray(types) && types.includes(type), 'lair type');
+      validateLoot(roll, true);
+    }
+  }
   if (segmentDone !== undefined) {
     record(segmentDone);
     check(id(segmentDone.encounterId) && integer(segmentDone.round, 0) && integer(segmentDone.segment, 1)

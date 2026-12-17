@@ -447,14 +447,17 @@ export function startNewRound(): void {
 }
 
 
-/**
- * Save this encounter's loot + XP to the session running total, then return to
- * setup with players pre-loaded.
- * @param loot      The pending individual loot from the encounter.
- * @param lairLoot  Any lair treasure rolls the DM made on the loot screen.
- */
-export function saveAndContinueLoot(loot: LootResult, lairLoot: LootResult[] = []): void {
-  const all = [loot, ...lairLoot];
+/** The loot screen updates the rolled section in place. Treasure stays private to the DM. */
+export function recordLairRoll(type: string, roll: LootResult): void {
+  if (!state.pendingLoot?.lairTypes.includes(type)) return;
+  state = { ...state, pendingLairLoot: { ...state.pendingLairLoot, [type]: roll } };
+  persistState(state);
+}
+
+/** Award individual loot and each current lair roll once, then return to setup. */
+export function saveAndContinueLoot(): void {
+  if (!state.pendingLoot) return;
+  const all = [state.pendingLoot, ...Object.values(state.pendingLairLoot ?? {})];
   const prev = state.sessionLoot;
 
   const players = state.combatants

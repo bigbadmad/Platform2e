@@ -131,7 +131,10 @@ it('exports live JSON in every phase during quota failures and clears the warnin
     throw new DOMException('', 'QuotaExceededError');
   });
   const blobs: Blob[] = [];
-  vi.stubGlobal('URL', { createObjectURL: (blob: Blob) => { blobs.push(blob); return 'blob:test'; }, revokeObjectURL: vi.fn() });
+  vi.stubGlobal('URL', class extends URL {
+    static createObjectURL(blob: Blob) { blobs.push(blob); return 'blob:test'; }
+    static revokeObjectURL = vi.fn();
+  });
   vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
   const warning = document.querySelector('aside')!;
   state.updateCombatantSilent('p1', { action: 'Bow' });
@@ -139,8 +142,11 @@ it('exports live JSON in every phase during quota failures and clears the warnin
     if (phase === 'initiative') state.beginInitiativePhase();
     if (phase === 'combat') state.lockInitiative();
     if (phase === 'loot') {
-      state.addCombatant({ ...player, id: 'm', type: 'monster', maxHp: 1, currentHp: 1, manualXP: 10 });
+      state.addCombatant({ ...player, id: 'm', type: 'monster', maxHp: 1, currentHp: 1, manualXP: 10, lairTreasure: 'A' });
       state.applyDamage('m', 2);
+      const { renderLoot } = await import('./ui/loot.ts');
+      renderLoot().querySelector<HTMLButtonElement>('.lair-type-wrap button')!.click();
+      expect(state.getState().pendingLairLoot?.A).toBeDefined();
     }
     expect(warning.hidden).toBe(false);
     warning.querySelector('button')!.click();
@@ -152,6 +158,11 @@ it('exports live JSON in every phase during quota failures and clears the warnin
     expect(loadEncounter(exported)).toEqual(state.getState());
     expect(exported.phase).toBe(phase);
     if (phase === 'loot') {
+      state.resetEncounter();
+      state.importState(structuredClone(exported));
+      const { renderLoot } = await import('./ui/loot.ts');
+      expect(renderLoot().querySelector('.lair-result')?.textContent).toContain('Reroll');
+      expect(state.getState().pendingLairLoot).toEqual(exported.pendingLairLoot);
       exported.pendingLoot.xpBreakdown[0].subtotal = 'wrong';
       expect(() => loadEncounter(exported)).toThrow();
     }
@@ -160,4 +171,30 @@ it('exports live JSON in every phase during quota failures and clears the warnin
   state.updateCombatantSilent('p1', { action: 'Rest' });
   expect(warning.hidden).toBe(true);
   expect(localStorage.getItem(key)).toContain('Rest');
+});
+
+it('restores lair rolls on reload, replaces rerolls and awards only the latest treasure once', async () => {
+  const state = await import('./state.ts');
+  const loot = await import('./data/loot.ts');
+  const individual = loot.generateLoot([{ name: 'Custom foe', manualXP: 10, lairTreasure: 'A' }]);
+  state.importState({ ...encounter, phase: 'loot', pendingLoot: individual });
+  const roll = { ...loot.generateLoot([]), gp: 42, magicItems: ['Moonstone ring'], xp: 55, treasureXP: 55 };
+  vi.spyOn(loot, 'rollLairLoot').mockReturnValueOnce({ ...roll, gp: 1 }).mockReturnValueOnce(roll);
+  const screen = (await import('./ui/loot.ts')).renderLoot();
+  screen.querySelector<HTMLButtonElement>('.lair-type-wrap button')!.click();
+  screen.querySelector<HTMLButtonElement>('.lair-result button')!.click();
+  const saved = JSON.parse(localStorage.getItem(key)!);
+  expect(saved.pendingLairLoot).toEqual({ A: roll });
+  expect(() => loadEncounter({ ...saved, pendingLairLoot: { B: roll } })).toThrow();
+  expect(() => loadEncounter({ ...saved, pendingLairLoot: { A: { ...roll, gems: [5] } } })).toThrow();
+  vi.resetModules();
+  const restored = await import('./state.ts');
+  const loaded = (await import('./ui/loot.ts')).renderLoot();
+  expect(loaded.querySelector('.lair-result')?.textContent).toContain('Moonstone ring');
+  expect(loaded.querySelector('.lair-result')?.textContent).toContain('55 xp');
+  const save = loaded.querySelector<HTMLButtonElement>('.btn-loot-continue')!;
+  save.click();
+  save.click();
+  expect(restored.getState().sessionLoot).toMatchObject({ gp: 42, magicItems: ['Moonstone ring'], xp: 65 });
+  expect(restored.getState().pendingLairLoot).toBeUndefined();
 });
