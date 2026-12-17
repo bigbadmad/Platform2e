@@ -1,22 +1,24 @@
 # Platform2e development plan
 
-Start with encounter recovery. A bad import can replace a DM's working save and prevent the tracker from rendering after a reload. Keep offline play available throughout the roadmap.
+Keep offline play available throughout the roadmap.
 
 ## Review baseline
 
 - [x] Restore the character generator's missing SheetJS dependency. Verified that `xlsx@0.20.3` resolves locally, all 619 tests pass, and both `npm run typecheck` and `npm run build:site` succeed.
 - [ ] Reconcile the audit updates. At review time the installed versions were Vite 6.4.6 and ws 8.23.3, while [the lockfile](package-lock.json) pinned 6.4.4 and 8.22.0. Review the lockfile changes, retain the intended updates and verify with a clean `npm ci`, `npm audit` and the checks below.
 
-The invalid phase persisted in an isolated test. The online findings come from code review and documented limitations. Reproduce them in a test session before changing the protocol. Live Supabase, the deployed site and the Chrome side panel still need end-to-end verification.
+The online findings come from code review and documented limitations. Reproduce them in a test session before changing the protocol. Live Supabase, the deployed site and the Chrome side panel still need end-to-end verification.
 
 ## Phase 1 — Protect saves and stabilise online play
 
 ### 1. Recover from invalid encounters and failed saves
 
-- [ ] Add a regression test using `{"phase":"bogus","combatants":[]}` and a valid encounter already in progress. Reject the import without changing the screen, saved encounter or published player view.
-- [ ] Share one versioned loader between [file import](apps/tracker/src/ui/setup.ts) and [startup](apps/tracker/src/state.ts). Migrate supported older saves, validate the phase, combatants, modifiers, round and loot before replacing state. Cover valid legacy files, malformed nested data and unsupported versions. See the [dungeon validator](apps/dungeon/src/validate.ts).
-- [ ] Add a [startup recovery screen](apps/tracker/src/main.ts) for unreadable saves. Preserve the original data for download and offer a valid backup or an explicit reset. Verify recovery survives reload.
-- [ ] Simulate blocked storage and quota errors. Keep the encounter playable, show a persistent unsaved warning and offer JSON export from every phase. Clear the warning after a successful save.
+- [x] Add a regression test using `{"phase":"bogus","combatants":[]}` and a valid encounter already in progress. Reject the import without changing the screen, saved encounter or published player view.
+- [x] Share one versioned loader between [file import](apps/tracker/src/ui/setup.ts) and [startup](apps/tracker/src/state.ts). Migrate supported older saves, validate the phase, combatants, modifiers, round and loot before replacing state. Cover valid legacy files, malformed nested data and unsupported versions. See the [encounter loader](apps/tracker/src/encounter.ts).
+- [x] Add a [startup recovery screen](apps/tracker/src/main.ts) for unreadable saves. Preserve the original data for download and offer a valid backup or an explicit reset. Verify recovery survives reload.
+- [x] Simulate blocked storage and quota errors. Keep the encounter playable, show a persistent unsaved warning and offer JSON export from every phase. Clear the warning after a successful save.
+
+[Regression tests](apps/tracker/src/encounter.test.ts) cover import rejection, migration, recovery across reloads and storage failures in all four phases. Pending lair rolls survive export, import and reload, and only the latest roll per type counts towards session totals. Tests also cover missing initiative totals and switching from manual XP to library monsters. All 274 tracker tests and 661 workspace tests passed. Root typecheck and site build passed. The player view was checked locally without a live session.
 
 ### 2. Let the DM recover an expired session
 

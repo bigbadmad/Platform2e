@@ -36,6 +36,21 @@ html, body {
   min-height: 100vh;
 }
 
+.save-warning:not([hidden]) {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px;
+  color: var(--amber-light);
+  background: var(--bg-card);
+  border-bottom: 2px solid var(--amber);
+}
+
 #app {
   max-width: 960px;
   margin: 0 auto;

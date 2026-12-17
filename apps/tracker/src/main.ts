@@ -14,6 +14,7 @@ import { mountSessionBar, publishCurrent } from './ui/sessionBar.ts';
 import { dmIsMidEdit } from './ui/editing.ts';
 import { maxInitiativeSegment, nextActiveSegment } from './combat.ts';
 import { HELP } from './help.ts';
+import { mountSaveWarning, startWithRecovery } from './ui/saves.ts';
 
 initAnalytics();
 registerHelp({
@@ -74,11 +75,14 @@ function renderRequested(req: { remote?: boolean }): void {
   attempt();
 }
 
-registerRenderer(renderRequested);
-registerPublisher(publishCurrent);
-renderApp();
-mountSessionBar();
-publishCurrent();
+startWithRecovery(appEl, () => {
+  mountSaveWarning(appEl);
+  registerRenderer(renderRequested);
+  registerPublisher(publishCurrent);
+  renderApp();
+  mountSessionBar();
+  publishCurrent();
+});
 
 // -- Keyboard navigation (combat phase only) -----------------------------------
 // Space or → advances to the next segment; when the round is over, starts the next round.

@@ -1,20 +1,12 @@
-import { getState, continueLoot, saveAndContinueLoot } from '../state.ts';
+import { getState, continueLoot, recordLairRoll, saveAndContinueLoot } from '../state.ts';
 import { rollLairLoot } from '../data/loot.ts';
 import type { LootResult } from '../types.ts';
 import { el, iconBtn, faIcon } from './components.ts';
 
-// Accumulates lair rolls made during the current loot screen visit.
-// Keyed by lair type letter so rerolls replace the previous result.
-// Reset each time renderLoot() runs (= each time the loot screen opens).
-const rolledLairByType = new Map<string, LootResult>();
-
 // -- Render loot screen -------------------------------------------------------
 
 export function renderLoot(): HTMLElement {
-  // Fresh loot screen — clear any rolls from a previous visit
-  rolledLairByType.clear();
-
-  const { pendingLoot } = getState();
+  const { pendingLoot, pendingLairLoot } = getState();
   if (!pendingLoot) {
     // Shouldn't happen, but handle gracefully
     const fallback = el('div', { cls: 'screen loot-screen' });
@@ -82,27 +74,27 @@ export function renderLoot(): HTMLElement {
       lairResultEl.style.display = 'none';
       lairWrap.appendChild(lairResultEl);
 
-      function applyRoll(result: LootResult) {
-        // Store in accumulator (replaces any previous roll for this type)
-        rolledLairByType.set(type, result);
-        // Update DOM
+      function roll() {
+        const result = rollLairLoot(type);
+        recordLairRoll(type, result);
+        showRoll(result);
+      }
+
+      function showRoll(result: LootResult) {
         lairResultEl.innerHTML = '';
         buildLairResult(result, lairResultEl);
 
-        const rerollBtn = iconBtn('fa-solid fa-rotate-right', 'Reroll', 'btn btn-secondary btn-sm', () => {
-          applyRoll(rollLairLoot(type));
-        });
+        const rerollBtn = iconBtn('fa-solid fa-rotate-right', 'Reroll', 'btn btn-secondary btn-sm', roll);
         lairResultEl.appendChild(rerollBtn);
         lairResultEl.style.display = '';
         savedBadge.style.display = '';
         rollBtn.style.display = 'none';
       }
 
-      const rollBtn = iconBtn('fa-solid fa-dice', `Roll Type ${type}`, 'btn btn-secondary', () => {
-        applyRoll(rollLairLoot(type));
-      });
+      const rollBtn = iconBtn('fa-solid fa-dice', `Roll Type ${type}`, 'btn btn-secondary', roll);
       // Insert roll button before the result element
       lairWrap.insertBefore(rollBtn, lairResultEl);
+      if (pendingLairLoot && Object.hasOwn(pendingLairLoot, type)) showRoll(pendingLairLoot[type]);
 
       lairSection.appendChild(lairWrap);
     });
@@ -119,9 +111,7 @@ export function renderLoot(): HTMLElement {
   const footer = el('div', { cls: 'loot-footer' });
 
   footer.appendChild(
-    iconBtn('fa-solid fa-floppy-disk', 'Save Loot & XP to Session', 'btn btn-primary btn-loot-continue', () => {
-      saveAndContinueLoot(pendingLoot!, [...rolledLairByType.values()]);
-    }),
+    iconBtn('fa-solid fa-floppy-disk', 'Save Loot & XP to Session', 'btn btn-primary btn-loot-continue', saveAndContinueLoot),
   );
 
   footer.appendChild(

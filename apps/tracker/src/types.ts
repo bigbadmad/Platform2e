@@ -152,6 +152,8 @@ export interface AppState {
   inSurprisePhase: boolean;
   /** Populated when transitioning to the 'loot' phase; null otherwise. */
   pendingLoot: LootResult | null;
+  /** Latest unsaved lair roll per treasure type, cleared when leaving loot. */
+  pendingLairLoot?: Record<string, LootResult>;
   /** Running session totals, accumulated by "Save Loot" on the loot screen. */
   sessionLoot: SessionLoot;
   /**
