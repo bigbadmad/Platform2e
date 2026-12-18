@@ -5,7 +5,7 @@ Keep offline play available throughout the roadmap.
 ## Review baseline
 
 - [x] Restore the character generator's missing SheetJS dependency. Verified that `xlsx@0.20.3` resolves locally, all 619 tests pass, and both `npm run typecheck` and `npm run build:site` succeed.
-- [ ] Reconcile the audit updates. At review time the installed versions were Vite 6.4.6 and ws 8.23.3, while [the lockfile](package-lock.json) pinned 6.4.4 and 8.22.0. Review the lockfile changes, retain the intended updates and verify with a clean `npm ci`, `npm audit` and the checks below.
+- [x] Reconcile the audit updates. [The lockfile](package-lock.json) already pins Vite 6.4.6 and ws 8.23.3, so the earlier mismatch is gone. Verified on Node 22.11.0 with a clean `npm ci` (Vite 6.4.6, ws 8.23.3, xlsx 0.20.3), `npm audit` (0 vulnerabilities), root typecheck, all 667 workspace tests and `npm run build:site`. On Windows Git Bash, `npm ci` fails in the install-script step unless `ComSpec` is set to `cmd.exe`.
 
 The online findings come from code review and documented limitations. Reproduce them in a test session before changing the protocol. Live Supabase, the deployed site and the Chrome side panel still need end-to-end verification.
 
