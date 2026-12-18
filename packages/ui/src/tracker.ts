@@ -13,15 +13,31 @@ export type TrackerTransfer =
   | { version: 1; kind: 'room'; roomId: string; number: number; monster: string; count: number; treasure: string };
 
 const inbox = 'platform2e-tracker-preview';
+const windowName = 'platform2e-tracker';
+
+const directory = (path: string): string => path.replace(/index\.html$/, '');
+
+/**
+ * Window names outlive navigation, so a tab that went tracker -> dungeon still carries the tracker's name and
+ * `window.open` hands back that very tab. Anything holding the name that is not showing the tracker (this
+ * page, or another tool's tab) gives the name up, and a fresh window takes its place.
+ */
+function openTrackerWindow(trackerPath: string): Window | null {
+  const target = window.open('', windowName);
+  if (!target) return null;
+  const isTracker = target.location.href === 'about:blank' || directory(target.location.pathname) === trackerPath;
+  if (target !== window && isTracker) return target;
+  target.name = '';
+  return window.open('', windowName);
+}
 
 /** Reuse the tracker tab without navigating away from unsaved work or putting names in URLs. */
 export function sendToTracker(data: TrackerTransfer): void {
   try {
-    const target = window.open('', 'platform2e-tracker');
-    if (!target) throw new Error();
     const url = new URL('../tracker/', location.href);
+    const target = openTrackerWindow(directory(url.pathname));
+    if (!target) throw new Error();
     const fresh = target.location.href === 'about:blank';
-    if (!fresh && target.location.pathname !== url.pathname) throw new Error();
     if (target.sessionStorage.getItem(inbox)) {
       alert('Finish the current preview in the tracker first.');
       target.focus();
@@ -41,7 +57,7 @@ export function sendToTracker(data: TrackerTransfer): void {
 }
 
 export function receiveTrackerTransfers(preview: (raw: string, done: () => void) => void): void {
-  window.name = 'platform2e-tracker';
+  window.name = windowName;
   function receive() {
     let raw: string | null;
     try { raw = sessionStorage.getItem(inbox); } catch { return; }
