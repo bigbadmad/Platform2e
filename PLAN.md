@@ -22,9 +22,11 @@ The online findings come from code review and documented limitations. Reproduce 
 
 ### 2. Let the DM recover an expired session
 
-- [ ] Simulate a saved session removed by [database cleanup](apps/tracker/supabase/maintenance/schedule_cleanup.sql). Check both publish and close failures in [session handling](apps/tracker/src/sync/session.ts).
-- [ ] Add **Forget session** to the [DM session bar](apps/tracker/src/ui/sessionBar.ts). Explain that this removes the local connection and cannot guarantee remote closure. Stop polling and pending publishes, clear the saved session and preserve the encounter.
-- [ ] Verify the DM can start a new session after forgetting the old one and after reloading. A temporary outage or oversized view must preserve the active session for recovery.
+- [x] Simulate a saved session removed by [database cleanup](apps/tracker/supabase/maintenance/schedule_cleanup.sql). Check both publish and close failures in [session handling](apps/tracker/src/sync/session.ts).
+- [x] Add **Forget session** to the [DM session bar](apps/tracker/src/ui/sessionBar.ts). Explain that this removes the local connection and cannot guarantee remote closure. Stop polling and pending publishes, clear the saved session and preserve the encounter.
+- [x] Verify the DM can start a new session after forgetting the old one and after reloading. A temporary outage or oversized view must preserve the active session for recovery.
+
+[Session bar tests](apps/tracker/src/ui/sessionBar.test.ts) and [publishing tests](apps/tracker/src/sync/publishing.test.ts) cover a session the server has lost (End fails and points to Forget session), declining the confirmation, an unchanged encounter, starting a new session straight away and after reload, and an outage or oversized view keeping the saved session. All 677 workspace tests, root typecheck and the site build passed. Not yet checked against live Supabase: the real error for a deleted session is assumed to be `invalid session or secret`, from the migrations.
 
 ### 3. Keep player actions tied to the correct turn
 

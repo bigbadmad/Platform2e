@@ -65,6 +65,19 @@ export async function endDmSession(session: DmSession): Promise<void> {
   } catch { /* ignore */ }
 }
 
+/**
+ * Drops the local connection without asking the server, for a session the server no longer knows (removed by
+ * cleanup) or one that cannot be closed. Pending and in-flight publishes are abandoned, so nothing more is sent
+ * for the old session. The server is not told, so the session may stay open there until cleanup removes it.
+ */
+export function forgetDmSession(): void {
+  cancelPublishing();
+  closing = false;
+  try {
+    localStorage.removeItem(DM_SESSION_KEY);
+  } catch { /* ignore */ }
+}
+
 interface PublishJob {
   session: DmSession;
   view: PublicView;

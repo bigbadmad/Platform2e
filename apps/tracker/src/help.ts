@@ -32,7 +32,7 @@ export const HELP: Record<string, HelpTopic> = {
       {
         heading: 'Online play',
         paragraphs: [
-          'Start online session gives you a code and a link. Players open the link on their own devices, join, declare their actions and follow the segments live. Copy link copies the player link and End closes the session.',
+          'Start online session gives you a code and a link. Players open the link on their own devices, join, declare their actions and follow the segments live. Copy link copies the player link and End closes the session. If the session has expired or cannot be closed, Forget session removes it from this browser (the server is not told) and keeps your encounter, so you can start a new one.',
         ],
       },
       {

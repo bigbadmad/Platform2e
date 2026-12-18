@@ -51,7 +51,7 @@ src/
     ├── initiative.ts    # renderInitiative() — phase: 'initiative'
     ├── tracker.ts       # renderTracker() — phase: 'combat'
     ├── loot.ts          # renderLoot() — phase: 'loot'
-    ├── sessionBar.ts    # Online session bar (start/end, code, auto-lock); mounted outside #app
+    ├── sessionBar.ts    # Online session bar (start/end, code, auto-lock), Forget session; mounted outside #app
     └── editing.ts       # dmIsMidEdit() — true while typing or holding a button
 ```
 

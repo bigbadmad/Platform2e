@@ -170,4 +170,81 @@ describe('publishing', () => {
       expect(rpc.mock.calls.map((c) => c[0])).toEqual(['close_session']);
     });
   });
+
+  describe('forgetting a session', () => {
+    const gone = { data: null, error: { message: 'invalid session or secret' } };
+
+    it('stops a publish that is retrying and sends nothing more for the old session', async () => {
+      rpc.mockResolvedValue({ data: null, error: { message: 'Failed to fetch' } });
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      session.publishView(dm, view(1));
+      await vi.advanceTimersByTimeAsync(250);
+      expect(rpc).toHaveBeenCalledTimes(1);
+
+      session.forgetDmSession();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(rpc).toHaveBeenCalledTimes(1);
+    });
+
+    it('ignores the result of a publish that was in flight, so no stale status is reported', async () => {
+      let finish: (() => void) | undefined;
+      rpc.mockImplementation(() => new Promise((resolve) => { finish = () => resolve(gone); }));
+      session.publishView(dm, view(1));
+      await vi.advanceTimersByTimeAsync(250);
+
+      session.forgetDmSession();
+      finish?.();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(statuses).toEqual([]);
+      expect(rpc).toHaveBeenCalledTimes(1);
+    });
+
+    it('lets publishing work for a new session afterwards', async () => {
+      session.forgetDmSession();
+      applied();
+      session.publishView({ code: 'NEWCD', secret: 'another-secret-secret' }, view(7));
+      await vi.advanceTimersByTimeAsync(300);
+      expect(sentSegments()).toEqual([7]);
+      expect(statuses).toEqual(['ok']);
+    });
+
+    it('removes the saved session so a reload does not resume it', async () => {
+      const store = new Map<string, string>();
+      vi.stubGlobal('localStorage', {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => void store.set(k, v),
+        removeItem: (k: string) => void store.delete(k),
+      });
+      rpc.mockResolvedValue({ data: 'ABCDE', error: null });
+      await session.startDmSession();
+      expect(session.resumeDmSession()).not.toBeNull();
+
+      session.forgetDmSession();
+      expect(session.resumeDmSession()).toBeNull();
+      vi.unstubAllGlobals();
+    });
+
+    it('keeps the saved session through an outage or an oversized view', async () => {
+      const store = new Map<string, string>();
+      vi.stubGlobal('localStorage', {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => void store.set(k, v),
+        removeItem: (k: string) => void store.delete(k),
+      });
+      rpc.mockResolvedValueOnce({ data: 'ABCDE', error: null });
+      await session.startDmSession();
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+
+      rpc.mockResolvedValue({ data: null, error: { message: 'Failed to fetch' } });
+      session.publishView(dm, view(1));
+      await vi.advanceTimersByTimeAsync(5000);
+      rpc.mockResolvedValue({ data: null, error: { message: 'view too large' } });
+      session.publishView(dm, view(2));
+      await vi.advanceTimersByTimeAsync(5000);
+
+      expect(statuses.at(-1)).toBe('failed');
+      expect(session.resumeDmSession()).not.toBeNull();
+      vi.unstubAllGlobals();
+    });
+  });
 });

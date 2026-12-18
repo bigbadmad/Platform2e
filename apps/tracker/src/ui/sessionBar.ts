@@ -2,6 +2,8 @@ import { toPlayerTotals, toPublicView } from '../sync/publicView.ts';
 import { syncAvailable } from '../sync/supabase.ts';
 import {
   endDmSession,
+  forgetDmSession,
+  isPermanentPublishError,
   publishView,
   resumeDmSession,
   setPublishStatusListener,
@@ -137,10 +139,27 @@ async function end(): Promise<void> {
     message = '';
     syncStatus = { state: 'ok' };
   } catch (err) {
-    message = err instanceof Error ? `Could not end session: ${err.message}` : 'Could not end session.';
+    const reason = err instanceof Error ? err.message : String((err as { message?: string } | null)?.message ?? '');
+    message = reason ? `Could not end session: ${reason}` : 'Could not end session.';
+    if (isPermanentPublishError(reason)) message += '. Use Forget session if it no longer exists.';
   } finally {
     busy = false;
   }
+  renderBar();
+}
+
+/** For a session the server has lost or will not close. The encounter is untouched. */
+function forget(): void {
+  if (busy || !dmSession) return;
+  if (!confirm(
+    'Forget this online session? Players will stop receiving updates. This only removes the connection from this browser; '
+    + 'it cannot close the session on the server, so the code may keep working until it is cleaned up. Your encounter is kept.',
+  )) return;
+  forgetDmSession();
+  dmSession = null;
+  endPolling();
+  message = 'Session forgotten';
+  syncStatus = { state: 'ok' };
   renderBar();
 }
 
@@ -158,7 +177,7 @@ function syncWarning(): string {
   if (!dmSession || syncStatus.state === 'ok') return '';
   return syncStatus.state === 'retrying'
     ? 'Players are out of date - retrying...'
-    : `Players are not updating: ${syncStatus.message}`;
+    : `Players are not updating: ${syncStatus.message}. If the session no longer exists, use Forget session.`;
 }
 
 function renderBar(): void {
@@ -168,6 +187,9 @@ function renderBar(): void {
     const code = dmSession.code;
     const endBtn = btn('End', 'btn btn-ghost', () => void end());
     endBtn.disabled = busy;
+    const forgetBtn = btn('Forget session', 'btn btn-ghost', forget);
+    forgetBtn.disabled = busy;
+    forgetBtn.title = 'Remove this session from this browser without closing it on the server';
     const autoLockBox = el('input', { attrs: { type: 'checkbox' } });
     autoLockBox.checked = autoLock;
     autoLockBox.addEventListener('change', () => setAutoLock(autoLockBox.checked));
@@ -182,6 +204,7 @@ function renderBar(): void {
       iconBtn('fa-solid fa-link', 'Copy link', 'btn btn-secondary', () => void copyLink(code)),
       autoLockLabel,
       endBtn,
+      forgetBtn,
     );
   } else {
     const startBtn = iconBtn('fa-solid fa-wifi', 'Start online session', 'btn btn-secondary', () => void start());
