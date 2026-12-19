@@ -39,7 +39,7 @@ The online findings come from code review and documented limitations. Reproduce 
 
 - [ ] Automate a DM and two players joining, claiming, declaring, locking initiative, completing segments, reconnecting and ending the session. Include manual dice rolls and an offline encounter.
 - [ ] Run the player flow in both the browser and the [Chrome side panel](apps/extension/README.md). Confirm DM-only data stays private and remote updates preserve edits.
-- [ ] Document a repeatable migration and deployment procedure following the [tracker guidance](apps/tracker/CLAUDE.md). Apply additive changes first, coordinate signature changes with client releases and run the matching smoke tests on a test project. Include an extension compatibility check.
+- [ ] Document a repeatable migration and deployment procedure following the [tracker guidance](apps/tracker/CLAUDE.md). Apply additive changes first, coordinate signature changes with client releases and run the matching smoke tests on a test project. Include an extension compatibility check. Written up in [supabase/README.md](apps/tracker/supabase/README.md) with a staging project; still to do: apply 0001-0009 to staging and get both smoke tests passing there, then the Supabase CLI.
 
 ## Phase 2 — Connect the tools
 
