@@ -1,22 +1,17 @@
-// Live smoke test for the declaration functions (migrations 0005 to 0006 and 0008), run against the real
-// Supabase project named in .env.local:   node supabase/smoke/declarations.cjs
+// Live smoke test for the declaration functions (migrations 0005 to 0006 and 0008), run against the staging
+// Supabase project (.env.staging.local; see target.cjs):   node supabase/smoke/declarations.cjs
 //
 // - Creates one throwaway session and closes it at the end. Closed sessions are removed by
 //   supabase/maintenance/cleanup_sessions.sql.
 // - Uses two anonymous sign-ins. Supabase rate-limits those per IP, so do not run it in a loop.
 // - The DM acts as the anon role with its secret, exactly as the app does.
 // - Exits non-zero if any check fails.
-const fs = require('fs');
-const path = require('path');
-const root = path.join(__dirname, '..', '..');
-const { createClient } = require(path.join(root, 'node_modules', '@supabase', 'supabase-js'));
+// By package name so Node also searches ancestor node_modules (npm workspaces hoist it to the repo root).
+const { createClient } = require('@supabase/supabase-js');
 
-const env = Object.fromEntries(
-  fs.readFileSync(path.join(root, '.env.local'), 'utf8')
-    .split(/\r?\n/).filter((l) => l.includes('=')).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1).trim()]),
-);
-const url = env.VITE_SUPABASE_URL;
-const key = env.VITE_SUPABASE_ANON_KEY;
+const { loadTarget } = require('./target.cjs');
+
+const { url, key } = loadTarget();
 const opts = { auth: { persistSession: false, autoRefreshToken: false } };
 
 let failures = 0;

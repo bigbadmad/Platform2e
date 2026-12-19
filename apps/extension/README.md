@@ -10,7 +10,7 @@ npm run build -w apps/extension
 
 Then open `chrome://extensions`, turn on Developer mode, choose **Load unpacked** and pick `apps/extension/dist`. Click the toolbar icon to open the panel. Players join by typing the session code, since there is no link to carry it.
 
-`VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are read from `apps/tracker/.env.local`, the same file the tracker uses. They are baked in at build time.
+`VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are read from `apps/tracker/.env.local`, the same file the tracker uses. They are baked in at build time. For a staging build, put the staging values in `apps/tracker/.env.staging.local` and run `npm run build -w apps/extension -- --mode staging`.
 
 `npm run package -w apps/extension` also writes `platform2e-initiative.zip` for the Chrome Web Store.
 

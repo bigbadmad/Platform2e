@@ -177,20 +177,21 @@ Segments start at 1, so a total of 0 or less would never come up. Lower total ac
 | Player RPCs | `join_session`, `leave_session`, `claim_combatant`, `submit_declaration`, `mark_done` |
 
 ### Changing the database
-- **Migrations are applied by hand** in the Supabase SQL editor and are immutable once run. Never edit an applied file; add the next number. `create or replace` is fine for an unchanged signature; `drop function` first when the signature changes (and say so at the top of the file, because the deployed client must match).
+- **Migrations are applied by hand** in the Supabase SQL editor, staging first and production after the smoke tests pass (procedure in `supabase/README.md`). They are immutable once run. Never edit an applied file; add the next number. `create or replace` is fine for an unchanged signature.
+- **Never drop or change a function signature in the same step as the new one.** Add the new function or overload beside the old, ship the client, and drop the old one in a later migration once the site and the extension have updated. Released extension builds keep calling the old signature.
 - **Secret checks**: reject a NULL secret explicitly and compare with `is distinct from`. `crypt(...) <> hash` evaluates to NULL for a NULL secret and an `if` treats that as false — that bug shipped once and let anyone close any session.
 - **Ordering**: DM functions lock the session row (`for update`), and `submit_declaration` takes it `for share`, so publish, close and declare run strictly one after another.
 - **Publishes are revisioned**: the server ignores a revision at or below what it holds. Don't bypass `publishView()`.
-- The deployed client must match the database. Apply additive migrations first; for a signature change, apply and deploy together.
+- Apply additive migrations before the client that uses them is deployed.
 
 ### Environment
-- `.env.local` (gitignored): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (a publishable or legacy anon key). Never use the secret or `service_role` key in browser code.
+- `.env.local` (gitignored, production) and `.env.staging.local` (staging; use with `vite --mode staging`): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (a publishable or legacy anon key). Never use the secret or `service_role` key in browser code.
 - Netlify needs the same two variables. Vite bakes them in at build time, so changing them needs a new deploy.
 - Free-tier Supabase pauses a project after about a week idle; unpause it in the dashboard before a session.
 
 ### Testing
 - **Unit tests** (`npm test`) mock the Supabase client and use fake timers. Module-level sync state means tests `vi.resetModules()` and re-import.
-- **Live smoke tests**: `supabase/smoke/declarations.cjs` (migrations 0005–0006 and 0008) and `supabase/smoke/segment-done.cjs` (0007) run against the real project from `.env.local`. Each leaves one closed test session behind and uses two anonymous sign-ins (Supabase rate-limits those per IP, so don't loop them). Run the matching one after applying a migration, before deploying.
+- **Live smoke tests**: `supabase/smoke/declarations.cjs` (migrations 0005–0006 and 0008) and `supabase/smoke/segment-done.cjs` (0007) run against the **staging** project from `.env.staging.local` (pass `--env .env.local` to name production on purpose). Each leaves one closed test session behind and uses two anonymous sign-ins (Supabase rate-limits those per IP, so don't loop them). Run the matching one after applying a migration, before deploying.
 - **Realtime**: `SUBSCRIBED` fires before the server-side subscription is live. Tests must wait several seconds after it, and clients re-read once on `SUBSCRIBED` to close the gap (see `subscribeToView`, `subscribeToMyDeclarations`).
 - `supabase/maintenance/cleanup_sessions.sql` previews and removes old sessions; run it in the SQL editor. `schedule_cleanup.sql` registers the same delete as a daily `pg_cron` job (run once, by hand; needs the pg_cron extension).
 - **Abuse limits**: `create_session` and `publish_view` are callable by anyone with the anon key. `publish_view` rejects a view over 100,000 bytes (`view too large`, migration 0009), and the client treats that as final rather than retrying. There is no per-IP rate limit; turn on CAPTCHA for anonymous sign-ins in the Supabase dashboard if sessions get spammed.
